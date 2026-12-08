@@ -1,0 +1,1172 @@
+/* Стили данных: таблица, списки, графики, полоски, кольца. Только токены. */
+
+/* ---------- Таблица ---------- */
+.ui-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ui-table-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.ui-table-toolbar__search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+.ui-table-toolbar__filter {
+  flex: 0 1 12rem;
+  min-width: 9rem;
+}
+.ui-table-toolbar__extra {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+/* Выпадающие списки и поля в панели над таблицей не растягиваются на всю строку (и когда лежат внутри своего ряда). */
+.ui-table-toolbar__extra .ui-select,
+.ui-table-toolbar__extra .ui-input {
+  width: auto;
+  min-width: 9rem;
+}
+@media (max-width: 48rem) {
+  .ui-table-toolbar__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .ui-table-toolbar__extra {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .ui-table-toolbar__extra .ui-select,
+  .ui-table-toolbar__extra .ui-input {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+.ui-table-selection {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  min-height: var(--control-height-md);
+  border-radius: var(--radius-pill);
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+.ui-table-selection :focus-visible {
+  outline-color: var(--color-inverse-accent);
+}
+.ui-table-selection__count {
+  margin-right: auto;
+}
+.ui-table-selection__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-table-selection .ui-button[data-variant='ghost'] {
+  color: var(--color-inverse-muted);
+}
+.ui-table-selection .ui-button[data-variant='ghost']:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-inverse-text);
+}
+
+/* ---------- Плавающая плашка действий над выбранным (SelectionBar) ---------- */
+.ui-selection-bar {
+  position: fixed;
+  z-index: var(--z-bar);
+  left: 0;
+  right: 0;
+  bottom: var(--space-6);
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  pointer-events: none;
+}
+.ui-selection-bar__panel {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+  box-shadow: var(--shadow-toast);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  animation: ui-toast-in var(--duration-base) var(--ease);
+}
+.ui-selection-bar :focus-visible {
+  outline-color: var(--color-inverse-accent);
+}
+.ui-selection-bar__count {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ui-selection-bar__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-selection-bar .ui-icon-button {
+  color: var(--color-inverse-muted);
+}
+.ui-selection-bar .ui-icon-button:hover:not(:disabled) {
+  background: var(--color-inverse-hover);
+  color: var(--color-inverse-text);
+}
+/* Пока плашка на экране, всплывающие сообщения поднимаются над ней, а не прячут её. */
+body:has(.ui-selection-bar) .ui-toasts {
+  bottom: calc(var(--space-6) + var(--control-height-md) + var(--space-3));
+}
+@media (max-width: 48rem) {
+  .ui-selection-bar__panel {
+    gap: var(--space-3);
+    padding-left: var(--space-4);
+  }
+}
+
+.ui-table-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  min-width: 0;
+}
+.ui-table {
+  overflow: auto;
+  position: relative;
+}
+/* Всё внутри таблицы лежит под обрезкой карточки: кольцо фокуса рисуем внутрь, чтобы его не срезало. */
+.ui-table-card :focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+.ui-table[data-height='sm'] {
+  max-height: var(--table-height-sm);
+}
+.ui-table[data-height='md'] {
+  max-height: var(--table-height-md);
+}
+/* «lg» — на всё свободное место окна: потолок выставляет DataTable (--table-fill-height от верха таблицы до низа окна),
+   пока он не посчитан, держится прежняя высота. Вертикальная и горизонтальная прокрутка — одна, внутри таблицы, на экране. */
+.ui-table[data-height='lg'] {
+  max-height: var(--table-fill-height, var(--table-height-lg));
+}
+/* Компактная плотность (по умолчанию): строка от 40 px, шапка от 32 px. Просторная ('comfortable') остаётся на токенах. */
+.ui-table[data-density='compact'] .ui-table__row {
+  min-height: var(--control-height-md);
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+.ui-table[data-density='compact'] .ui-table__head {
+  min-height: var(--control-height-sm);
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+.ui-table[data-density='compact'] .ui-table__foot {
+  min-height: var(--control-height-md);
+}
+.ui-table__inner {
+  min-width: var(--table-min-width);
+  display: flex;
+  flex-direction: column;
+}
+.ui-table__head,
+.ui-table__row,
+.ui-table__foot {
+  display: grid;
+  grid-template-columns: var(--table-columns);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: 0 var(--space-4);
+}
+.ui-table__head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  min-height: 2.75rem;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+/* Заголовок переносится по словам внутри своей колонки и никогда не заходит на соседнюю (слово длиннее колонки
+   режется, а не вылезает). Строки заголовка плотные, чтобы два-три слова не раздували шапку. */
+.ui-table__hcell {
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
+  /* Капс с разрядкой в полтора раза тише общей (--letter-spacing-caps 0.08em → 0.04em): шапка таблицы не «кричит». */
+  letter-spacing: calc(var(--letter-spacing-caps) / 2);
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow-wrap: break-word;
+}
+.ui-table__hcell[data-align='end'],
+.ui-table__cell[data-align='end'] {
+  justify-content: flex-end;
+  text-align: right;
+}
+.ui-table__hcell[data-align='center'],
+.ui-table__cell[data-align='center'] {
+  justify-content: center;
+  text-align: center;
+}
+/* Текст заголовка колонки: не больше двух строк, дальше многоточие (полный текст — в подсказке при наведении). */
+.ui-table__htext {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+.ui-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: inherit;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: inherit;
+}
+.ui-table__sort .ui-icon {
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease);
+}
+.ui-table__sort:hover,
+.ui-table__sort[data-active] {
+  color: var(--color-text);
+}
+.ui-table__sort:hover .ui-icon,
+.ui-table__sort[data-active] .ui-icon {
+  opacity: 1;
+}
+.ui-table__row {
+  min-height: var(--table-row-height);
+  border-bottom: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  transition: background var(--duration-fast) var(--ease);
+}
+.ui-table__body > .ui-table__row:last-child,
+.ui-table__virtual:last-child .ui-table__row {
+  border-bottom: 0;
+}
+.ui-table__row:hover {
+  background: var(--color-surface-2);
+}
+.ui-table__row[data-selected] {
+  background: var(--color-accent-soft);
+}
+.ui-table__row[data-clickable] {
+  cursor: pointer;
+}
+.ui-table__row[data-tone='negative'] {
+  box-shadow: inset 3px 0 0 var(--color-negative);
+}
+.ui-table__row[data-tone='warning'] {
+  box-shadow: inset 3px 0 0 var(--color-warning);
+}
+.ui-table__row[data-tone='accent'] {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+/* Приглушённая строка (как неактивные строки в обычных таблицах): содержимое ячеек бледнее, фон ячеек не трогаем —
+   закреплённые колонки закрашены и не должны пропускать прокручиваемое. */
+.ui-table__row[data-tone='muted'] .ui-table__cell {
+  color: var(--color-text-faint);
+}
+.ui-table__row[data-tone='muted'] .ui-table__cell > * {
+  opacity: var(--table-row-muted-opacity);
+}
+.ui-table__cell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  font-size: var(--font-size-sm);
+  /* Длинное слово без пробелов (артикул «URN_bags_white/5L/100») ломается внутри ячейки, а не лезет в соседнюю. */
+  overflow-wrap: anywhere;
+}
+/* Числа и суммы не переносятся: колонка не уже своего минимума, число целиком. */
+.ui-table__cell[data-numeric] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Закреплённая колонка: стоит у левого края, пока таблицу листают вбок. Лежит над соседями, поэтому закрашена цветом строки. */
+.ui-table__hcell[data-sticky],
+.ui-table__cell[data-sticky] {
+  position: sticky;
+  left: var(--sticky-left, 0px);
+  z-index: 1;
+  align-self: stretch;
+  background: var(--color-surface);
+}
+/* Первая закреплённая колонка растянута на поле строки и стоит у самого края; следующие встают за ней (отступ слева
+   DataTable считает по ширине предыдущих и отдаёт в --sticky-left). */
+.ui-table__hcell[data-sticky='start'][data-sticky-first],
+.ui-table__cell[data-sticky='start'][data-sticky-first] {
+  margin-left: calc(var(--space-4) * -1);
+  padding-left: var(--space-4);
+}
+/* Промежуток до соседней колонки закрашен тем же цветом, иначе прокручиваемое проглядывает между закреплёнными;
+   у последней закреплённой справа тонкая черта. Черта стоит посреди промежутка, а не на его краю: иначе она вплотную
+   прилипает к тексту следующей колонки («|SKU»). */
+.ui-table__hcell[data-sticky='start']::after,
+.ui-table__cell[data-sticky='start']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(var(--space-3) * -1);
+  width: var(--space-3);
+  background: inherit;
+  pointer-events: none;
+}
+.ui-table__hcell[data-sticky-last]::after,
+.ui-table__cell[data-sticky-last]::after {
+  background-image: linear-gradient(var(--color-border), var(--color-border));
+  background-size: 1px 100%;
+  background-position: 50% 0;
+  background-repeat: no-repeat;
+}
+/* Одна строка с многоточием: полный текст лежит во всплывающей подсказке ячейки. */
+.ui-table__clip {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Кнопка внутри обрезаемой ячейки (заметка конкурента): подпись сжимается с многоточием, а не рвётся посреди буквы. */
+.ui-table__clip > .ui-button {
+  max-width: 100%;
+  min-width: 0;
+}
+.ui-table__clip > .ui-button .ui-button__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Несколько строк с многоточием (truncate: 2 или 3): название товара видно почти целиком, строка таблицы остаётся невысокой. */
+.ui-table__clip[data-lines] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ui-table__clip[data-lines='2'] {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.ui-table__clip[data-lines='3'] {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+/* Код (артикул): переносится по точкам переноса после «/», «_», «-», «.» и режется посреди слова, только если иначе не влезает. */
+.ui-table__cell[data-code] {
+  overflow-wrap: break-word;
+  font-weight: var(--font-weight-bold);
+}
+/* Закреплённая справа (действия строки): та же закраска, поля уходят вправо, слева тонкая черта отделяет от прокручиваемого. */
+.ui-table__hcell[data-sticky='end'],
+.ui-table__cell[data-sticky='end'] {
+  left: auto;
+  right: 0;
+  margin-left: 0;
+  padding-left: var(--space-3);
+  margin-right: calc(var(--space-4) * -1);
+  padding-right: var(--space-4);
+  border-left: 1px solid var(--color-border);
+}
+.ui-table__row:hover .ui-table__cell[data-sticky] {
+  background: var(--color-surface-2);
+}
+.ui-table__row[data-selected] .ui-table__cell[data-sticky] {
+  background: var(--color-accent-soft);
+}
+.ui-table__cell[data-editing] .ui-input,
+.ui-table__cell[data-editing] .ui-select {
+  height: var(--control-height-sm);
+}
+.ui-table__foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border-strong);
+  min-height: var(--table-row-height);
+  font-weight: var(--font-weight-bold);
+}
+.ui-table__body {
+  position: relative;
+}
+.ui-table__body[data-busy] {
+  opacity: 0.6;
+}
+.ui-table__body--virtual {
+  width: 100%;
+}
+.ui-table__virtual {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.ui-table__expander {
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+}
+.ui-table__expander:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+/* Подробность строки: шириной видимой области (--table-view-width ставит DataTable) и у левого края при прокрутке вбок. */
+.ui-table__expand {
+  position: sticky;
+  left: 0;
+  width: var(--table-view-width, auto);
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.ui-table__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+.ui-table__pager-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ui-table__pager-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-table-card > .ui-empty {
+  padding: var(--space-8) var(--space-4);
+}
+.ui-table-card > .ui-error-note {
+  margin: var(--space-4);
+}
+
+/* ---------- Список ---------- */
+.ui-list {
+  display: flex;
+  flex-direction: column;
+}
+.ui-list__item {
+  min-width: 0;
+}
+.ui-list__item + .ui-list__item {
+  border-top: 1px solid var(--color-border);
+}
+.ui-list__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-1);
+  text-decoration: none;
+  color: inherit;
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+a.ui-list__link:hover,
+.ui-list__item[data-clickable] .ui-list__link:hover {
+  background: var(--color-surface-2);
+}
+.ui-list__item[data-clickable] {
+  cursor: pointer;
+}
+.ui-list__item[data-active] .ui-list__link {
+  background: var(--color-surface-3);
+}
+.ui-list__item[data-muted] .ui-list__title {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+}
+.ui-list__unread {
+  position: absolute;
+  left: -0.35rem;
+  top: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-strong);
+  transform: translateY(-50%);
+}
+.ui-list__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+.ui-list__title {
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-list__subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.ui-list__extra {
+  margin-top: var(--space-2);
+}
+.ui-list__aside {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.ui-list__link > .ui-icon {
+  color: var(--color-text-faint);
+}
+/* Узкий экран: кнопки и значения справа уходят под текст строки, а не выталкивают её за край. */
+@media (max-width: 40rem) {
+  .ui-list__link {
+    flex-wrap: wrap;
+  }
+  .ui-list__aside {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+}
+
+.ui-facts {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-size-sm);
+}
+.ui-facts[data-columns='2'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-6);
+}
+@media (max-width: 40rem) {
+  .ui-facts[data-columns='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ui-facts__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.ui-facts__row dt {
+  color: var(--color-text-muted);
+  flex: none;
+}
+.ui-facts__row dd {
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--font-weight-medium);
+}
+
+/* ---------- Полоски, кольца, линии ---------- */
+.ui-progress {
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-3);
+  overflow: hidden;
+  width: 100%;
+}
+.ui-progress[data-size='sm'] {
+  height: 0.3rem;
+}
+.ui-progress__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-inverse-bg);
+  transition: width var(--duration-base) var(--ease);
+}
+.ui-progress[data-tone='accent'] .ui-progress__fill {
+  background: var(--color-accent);
+}
+.ui-progress[data-tone='positive'] .ui-progress__fill {
+  background: var(--color-positive);
+}
+.ui-progress[data-tone='negative'] .ui-progress__fill {
+  background: var(--color-negative);
+}
+.ui-progress[data-tone='warning'] .ui-progress__fill {
+  background: var(--color-warning);
+}
+.ui-progress[data-tone='info'] .ui-progress__fill {
+  background: var(--color-info);
+}
+.ui-progress[data-indeterminate] .ui-progress__fill {
+  width: 40%;
+  animation: ui-indeterminate 1.4s var(--ease) infinite;
+}
+@keyframes ui-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.ui-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.ui-ring__track {
+  stroke: var(--color-surface-3);
+}
+.ui-ring__arc {
+  stroke: var(--color-accent);
+  transition: stroke-dasharray var(--duration-base) var(--ease);
+}
+.ui-ring[data-tone='ink'] .ui-ring__arc {
+  stroke: var(--color-inverse-bg);
+}
+.ui-ring[data-tone='positive'] .ui-ring__arc {
+  stroke: var(--color-positive);
+}
+.ui-ring[data-tone='negative'] .ui-ring__arc {
+  stroke: var(--color-negative);
+}
+.ui-ring[data-tone='warning'] .ui-ring__arc {
+  stroke: var(--color-warning);
+}
+.ui-ring[data-tone='info'] .ui-ring__arc {
+  stroke: var(--color-info);
+}
+.ui-ring__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: var(--font-weight-heavy);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-tight);
+}
+.ui-ring[data-size='sm'] .ui-ring__center {
+  font-size: var(--font-size-xs);
+}
+.ui-ring[data-size='lg'] .ui-ring__center {
+  font-size: var(--font-size-xl);
+}
+
+.ui-sparkline {
+  overflow: visible;
+}
+.ui-sparkline__line {
+  stroke: var(--color-chart-line);
+  stroke-width: 2;
+}
+.ui-sparkline__area {
+  fill: var(--color-surface-3);
+  opacity: 0.6;
+}
+.ui-sparkline__dot {
+  fill: var(--color-accent-strong);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+.ui-sparkline[data-tone='positive'] .ui-sparkline__line {
+  stroke: var(--color-positive);
+}
+.ui-sparkline[data-tone='negative'] .ui-sparkline__line {
+  stroke: var(--color-negative);
+}
+.ui-sparkline[data-tone='accent'] .ui-sparkline__line {
+  stroke: var(--color-accent-strong);
+}
+
+/* ---------- Столбчатая диаграмма ---------- */
+.ui-barchart {
+  position: relative;
+  width: 100%;
+}
+.ui-barchart svg {
+  overflow: visible;
+  max-width: none;
+}
+.ui-barchart__grid {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 5;
+}
+.ui-barchart__axis {
+  stroke: var(--color-border-strong);
+}
+.ui-barchart__hit {
+  fill: transparent;
+}
+.ui-barchart__bar {
+  fill: var(--color-chart-bar);
+  transition: fill var(--duration-fast) var(--ease);
+}
+.ui-barchart__bar[data-hover] {
+  fill: var(--color-chart-bar-hover);
+}
+.ui-barchart__bar[data-highlight] {
+  fill: var(--color-accent);
+}
+.ui-barchart__bar[data-highlight][data-hover] {
+  fill: var(--color-accent-strong);
+}
+.ui-barchart g:focus {
+  outline: none;
+}
+.ui-barchart__note {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  fill: var(--color-text-muted);
+}
+.ui-barchart__note[data-tone='positive'] {
+  fill: var(--color-positive);
+}
+.ui-barchart__note[data-tone='negative'] {
+  fill: var(--color-negative);
+}
+.ui-barchart__label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  fill: var(--color-text-faint);
+}
+.ui-barchart__label[data-highlight] {
+  fill: var(--color-text);
+  font-weight: var(--font-weight-bold);
+}
+.ui-barchart__tooltip {
+  position: absolute;
+  top: var(--space-2);
+  /* Ширина по содержимому: у правого края графика подсказка иначе сжимается и подписи переносятся на две строки. */
+  width: max-content;
+  min-width: 10.5rem;
+  max-width: 22rem;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--font-size-xs);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  z-index: var(--z-sticky);
+}
+.ui-barchart__tooltip[data-side='left'] {
+  transform: translateX(-100%);
+}
+.ui-barchart__tooltip strong {
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-1);
+}
+.ui-barchart__tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  white-space: nowrap;
+  color: var(--color-inverse-muted);
+}
+.ui-barchart__tooltip-row span:last-child {
+  color: var(--color-inverse-text);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Список с полосками ---------- */
+.ui-barlist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.ui-barlist__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-barlist__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ui-barlist__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: var(--font-weight-bold);
+}
+.ui-barlist__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-barlist__value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ui-barlist__subtitle {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Тепловая карта ---------- */
+/* Цвет ячейки: две половины шкалы, внутри каждой цвета смешиваются по --heat-pct, который выставляет сам элемент. */
+.ui-heat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  color: var(--color-heat-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in oklab, var(--color-heat-mid) var(--heat-pct), var(--color-heat-low));
+}
+.ui-heat[data-half='upper'] {
+  background: color-mix(in oklab, var(--color-heat-high) var(--heat-pct), var(--color-heat-mid));
+}
+
+.ui-heat-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.ui-heat-legend__label {
+  margin-right: var(--space-1);
+}
+.ui-heat-legend__end {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+.ui-heat-legend__bar {
+  width: 8rem;
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--color-heat-low), var(--color-heat-mid), var(--color-heat-high));
+}
+.ui-heat-legend[data-reverse] .ui-heat-legend__bar {
+  background: linear-gradient(90deg, var(--color-heat-high), var(--color-heat-mid), var(--color-heat-low));
+}
+
+/* ---------- Линии нескольких рядов ---------- */
+/* Цвет ряда: data-series 1…12 на группе линии, пункте легенды и строке подсказки. Ряды дальше двенадцатого повторяют цвета
+   и меняют начертание (data-variant: 1 — пунктир, 2 — точки), чтобы соседи по цвету не сливались. */
+.ui-linechart {
+  position: relative;
+  width: 100%;
+  --series-color: var(--color-chart-2);
+}
+.ui-linechart svg {
+  overflow: visible;
+  max-width: none;
+}
+.ui-linechart__grid {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 5;
+}
+.ui-linechart__tick {
+  font-size: var(--font-size-xs);
+  fill: var(--color-text-faint);
+}
+/* Долгий перерыв в сборе на оси времени: узкая полоса-штриховка, линии в ней рвутся. Длительность — во всплывающей подсказке
+   полосы; подпись на ней есть, только если полос одна-две. Заливка полосы задаётся узором из SVG (fill в разметке), а цвета узора — здесь. */
+.ui-linechart__gap-back {
+  fill: var(--color-surface-2);
+}
+.ui-linechart__gap-hatch {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.ui-linechart__gap-label {
+  font-size: var(--font-size-2xs);
+  fill: var(--color-text-muted);
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 3px;
+}
+/* Лёгкая заливка под линией (~8 %): только у первого ряда, когда рядов мало. */
+.ui-linechart__area {
+  fill: var(--series-color);
+  opacity: 0.08;
+  pointer-events: none;
+}
+.ui-linechart__cursor {
+  stroke: var(--color-border-strong);
+}
+.ui-linechart__empty {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.ui-linechart [data-series='1'] {
+  --series-color: var(--color-chart-2);
+}
+.ui-linechart [data-series='2'] {
+  --series-color: var(--color-chart-1);
+}
+.ui-linechart [data-series='3'] {
+  --series-color: var(--color-chart-3);
+}
+.ui-linechart [data-series='4'] {
+  --series-color: var(--color-chart-4);
+}
+.ui-linechart [data-series='5'] {
+  --series-color: var(--color-chart-5);
+}
+.ui-linechart [data-series='6'] {
+  --series-color: var(--color-chart-6);
+}
+.ui-linechart [data-series='7'] {
+  --series-color: var(--color-chart-7);
+}
+.ui-linechart [data-series='8'] {
+  --series-color: var(--color-chart-8);
+}
+.ui-linechart [data-series='9'] {
+  --series-color: var(--color-chart-9);
+}
+.ui-linechart [data-series='10'] {
+  --series-color: var(--color-chart-10);
+}
+.ui-linechart [data-series='11'] {
+  --series-color: var(--color-chart-11);
+}
+.ui-linechart [data-series='12'] {
+  --series-color: var(--color-chart-12);
+}
+.ui-linechart__line {
+  stroke: var(--series-color);
+  stroke-width: 2;
+}
+.ui-linechart__line[data-dashed] {
+  stroke-dasharray: 6 4;
+}
+.ui-linechart [data-variant='1'] .ui-linechart__line {
+  stroke-dasharray: 6 4;
+}
+.ui-linechart [data-variant='2'] .ui-linechart__line {
+  stroke-dasharray: 1.5 4;
+  stroke-linecap: butt;
+}
+.ui-linechart__dot {
+  fill: var(--series-color);
+}
+/* Много рядов или длинный ряд (сотни замеров): линии тоньше, а наведённая выходит вперёд, остальные бледнеют. */
+.ui-linechart [data-many] .ui-linechart__line,
+.ui-linechart [data-dense] .ui-linechart__line {
+  stroke-width: 1.5;
+}
+.ui-linechart svg[data-focus] g[data-series] {
+  opacity: 0.18;
+  transition: opacity var(--duration-fast) var(--ease);
+}
+.ui-linechart svg[data-focus] g[data-series][data-focus] {
+  opacity: 1;
+}
+.ui-linechart svg[data-focus] g[data-focus] .ui-linechart__line {
+  stroke-width: 3;
+}
+/* Широкая невидимая полоса вдоль линии: за неё удобно «зацепиться» мышью. */
+.ui-linechart__lane {
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+}
+.ui-linechart__bulk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+.ui-linechart__bulk-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ui-linechart__bulk-button:disabled {
+  color: var(--color-text-faint);
+  text-decoration: none;
+}
+.ui-linechart__bulk-note {
+  color: var(--color-text-muted);
+}
+.ui-linechart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  font-size: var(--font-size-sm);
+}
+.ui-linechart__legend[data-many] {
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--font-size-xs);
+}
+.ui-linechart__legend-item {
+  min-width: 0;
+  color: var(--color-text-muted);
+}
+.ui-linechart__legend-text,
+.ui-linechart__legend-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.ui-linechart__legend-button {
+  border: 0;
+  background: transparent;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.ui-linechart__legend-button:hover,
+.ui-linechart__legend-item[data-focus] .ui-linechart__legend-button {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+.ui-linechart__legend-item[data-off] {
+  color: var(--color-text-faint);
+  text-decoration: line-through;
+}
+.ui-linechart__legend-item[data-off] .ui-linechart__swatch {
+  opacity: 0.35;
+}
+.ui-linechart__swatch {
+  flex: none;
+  width: 1.25rem;
+  border-top: 3px solid var(--series-color);
+}
+.ui-linechart__swatch[data-dashed],
+.ui-linechart__legend-item[data-variant='1'] .ui-linechart__swatch {
+  border-top-style: dashed;
+}
+.ui-linechart__legend-item[data-variant='2'] .ui-linechart__swatch {
+  border-top-style: dotted;
+}
+.ui-linechart__tooltip-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Кружок цвета в тёмной подсказке: обводка светлая, иначе чёрная линия сливается с фоном. */
+.ui-linechart__tooltip-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--series-color);
+  box-shadow: 0 0 0 1px var(--color-inverse-muted);
+}
+
+/* Карточка в сетке с растяжением (соседняя выше): пустое состояние занимает остаток высоты и стоит по центру, а не оставляет
+   под собой пустоту. Заголовок карточки остаётся сверху. */
+.ui-grid[data-align='stretch'] > .ui-card:has(> .ui-empty) {
+  display: flex;
+  flex-direction: column;
+}
+.ui-grid[data-align='stretch'] > .ui-card:has(> .ui-empty) > .ui-empty {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ---------- Ровно шесть карточек-показателей ---------- */
+/* Шесть в ряд, когда ширина области (окно минус меню) позволяет: от 80rem окна при узком меню и от 100rem при широком.
+   Иначе 3×2, на узком окне 2×3: «пять и одна сиротой» не бывает. Карточки компактнее (меньше поля, число и подпись помельче),
+   все строки одной высоты, чтобы подпись у одной карточки не делала её выше соседей. */
+.ui-grid[data-columns='auto']:not([data-template]):has(> .ui-stat:nth-child(6):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+}
+.ui-grid[data-columns='auto']:not([data-template]):has(> .ui-stat:nth-child(6):last-child) > .ui-stat {
+  padding: var(--space-3) var(--space-4);
+  gap: var(--space-1);
+}
+.ui-grid[data-columns='auto']:not([data-template]):has(> .ui-stat:nth-child(6):last-child) .ui-stat__value {
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+}
+.ui-grid[data-columns='auto']:not([data-template]):has(> .ui-stat:nth-child(6):last-child) .ui-stat__bottom {
+  font-size: var(--font-size-xs);
+}
+@media (min-width: 100rem) {
+  .ui-grid[data-columns='auto']:not([data-template]):has(> .ui-stat:nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (min-width: 80rem) {
+  .shell[data-nav-narrow] .ui-grid[data-columns='auto']:not([data-template]):has(> .ui-stat:nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40rem) {
+  .ui-grid[data-columns='auto']:not([data-template]):has(> .ui-stat:nth-child(6):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

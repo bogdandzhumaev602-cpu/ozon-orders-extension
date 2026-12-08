@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["vite/client", "chrome", "node"],
+    "paths": {
+      "@ui": ["./src/ui/index.ts"],
+      "@format": ["./src/format.ts"],
+      "react-router-dom": ["./src/ui/router-shim.tsx"]
+    }
+  },
+  "include": ["src", "tests", "vite.config.ts", "vite.sw.config.ts"]
+}

@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Заказы и ДРР для Ozon",
+  "short_name": "Заказы и ДРР",
+  "version": "0.1.0",
+  "description": "Заказы, расход на рекламу, ДРР и СПП магазина, открытого в кабинете Ozon, — по нажатию на значок. Только чтение.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://seller.ozon.ru/*"
+  ],
+  "background": {
+    "service_worker": "sw.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Заказы и ДРР",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

@@ -1,0 +1,223 @@
+/*
+  Токены оформления: единственное место, где живут цвета, шрифты, размеры, скругления и тени.
+  Тёмная тема переопределяет только цвета и тени: themes/dark.css.
+  Как переоформить интерфейс: ui/DESIGN.md.
+*/
+:root {
+  color-scheme: light;
+
+  /* ---- Цвета: поверхности ---- */
+  --color-bg: #f5f1e9; /* тёплый кремовый фон страницы */
+  --color-surface: #ffffff; /* карточки */
+  --color-surface-2: #faf8f3; /* лёгкая подложка внутри карточки: шапки таблиц, наведение */
+  --color-surface-3: #f1ece1; /* нажатое, выбранная строка, дорожка полосок */
+  --color-border: #ebe6da;
+  --color-border-strong: #d9d2c2; /* разделители и рамки карточек */
+  --color-control-border: #8f8b80; /* граница галочки и выключенного переключателя: не бледнее 3:1 к фону */
+  --color-field-border: #ddd6c6; /* мягкая рамка полей ввода: поле читается по заливке (--color-surface-2), а не по рамке */
+
+  /* ---- Цвета: текст (все не бледнее 4,5:1 на любой поверхности) ---- */
+  --color-text: #1b1a16;
+  --color-text-muted: #625d52;
+  --color-text-faint: #6e6a62; /* подписи, подсказки в полях, заголовки таблиц */
+
+  /* ---- Цвета: «чёрное» (активный пункт меню, главная кнопка, всплывающие сообщения) ---- */
+  --color-inverse-bg: #17150f;
+  --color-inverse-hover: #2c2a22;
+  --color-inverse-text: #fbf8f1;
+  --color-inverse-muted: #a9a496;
+  /* Цвета для значков и кнопок ВНУТРИ «чёрных» поверхностей (всплывающее сообщение): в тёмной теме поверхность светлая */
+  --color-inverse-accent: #f6c945;
+  --color-inverse-positive: #4bd08e;
+  --color-inverse-negative: #f0706a;
+
+  /* ---- Цвета: акцент бренда (жёлтый) ---- */
+  --color-accent: #f6c945;
+  --color-accent-strong: #e8b621;
+  --color-accent-soft: #fcf1c8;
+  --color-on-accent: #17150f;
+
+  /* ---- Цвета: смысл (только для смысла: рост/норма, падение/превышение, внимание, справка) ---- */
+  --color-positive: #167646;
+  --color-positive-soft: #dff3e8;
+  --color-negative: #ba3d35;
+  --color-negative-soft: #fae4e1;
+  --color-warning: #8c5c15;
+  --color-warning-soft: #fbedd0;
+  /* «Ожидает действия» (нужно загрузить, нужно положить файл): жёлтая плашка без тревоги, красный остаётся для ошибок */
+  --color-pending: #6b5000;
+  --color-pending-soft: #fcf1c8;
+  --color-info: #4a6a9c;
+  --color-info-soft: #e4ecf6;
+
+  /* Смысловые цвета на жёлтой (акцентной) карточке: обычные красный, зелёный и жёлто-коричневый на жёлтом бледнее 4,5:1.
+     Жёлтый акцент одинаков в обеих темах, поэтому и эти цвета одинаковы (в dark.css повторены намеренно). */
+  --color-negative-on-accent: #8a1a14;
+  --color-positive-on-accent: #0b5a32;
+  --color-warning-on-accent: #6b4200;
+
+  /* Всплывающие меню и окно быстрого перехода: в светлой теме как карточка, в тёмной светлее карточки и с заметной рамкой */
+  --color-popover-bg: #ffffff;
+  --color-popover-border: #d9d2c2;
+
+  --color-focus: #3b6fd4;
+  --color-overlay: rgba(23, 21, 15, 0.42);
+  --color-skeleton: #ece6d9;
+  --color-skeleton-shine: #f6f2e9;
+
+  /* ---- Цвета: графики и цветные кружки категорий ---- */
+  --color-chart-bar: #e3dccb;
+  --color-chart-bar-hover: #cfc6b0;
+  --color-chart-line: #17150f;
+  --color-chart-plan: #b8b1a0;
+  --color-chart-1: #f6c945;
+  --color-chart-2: #17150f;
+  --color-chart-3: #1e9a5f;
+  --color-chart-4: #4a6a9c;
+  --color-chart-5: #c8742d;
+  --color-chart-6: #8a64b8;
+  --color-chart-7: #d0485f;
+  --color-chart-8: #1b95a8;
+  --color-chart-9: #8a9a2b;
+  --color-chart-10: #6b5bd2;
+  --color-chart-11: #9a6b3c;
+  --color-chart-12: #6e7f8d;
+  --color-tint-yellow: #fcf1c8;
+  --color-tint-green: #dff3e8;
+  --color-tint-blue: #e4ecf6;
+  --color-tint-rose: #f9e2e2;
+  --color-tint-violet: #ece4f6;
+  --color-tint-sand: #efe9db;
+  --color-tint-text-yellow: #7a5d00;
+  --color-tint-text-green: #157347;
+  --color-tint-text-blue: #35527d;
+  --color-tint-text-rose: #a63c3c;
+  --color-tint-text-violet: #6a4a96;
+  --color-tint-text-sand: #5d574a;
+
+  /* ---- Цвета: тепловая карта (HeatCell): мало → середина → много; текст поверх читается на всей шкале ---- */
+  --color-heat-low: #f3c2bb;
+  --color-heat-mid: #f7e2a3;
+  --color-heat-high: #bfe3cd;
+  --color-heat-text: #1b1a16;
+
+  /* ---- Шрифты ---- */
+  --font-sans: 'Manrope Variable', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace;
+  /* Мелкий текст не ниже 12 px: заголовки колонок таблиц и метки капсом — 2xs (12), подписи и пояснения — xs (13),
+     текст таблиц, кнопок и меню — sm (14). data.css берёт именно эти токены, поэтому размер меняется здесь. */
+  --font-size-2xs: 0.75rem; /* 12px */
+  --font-size-xs: 0.8125rem; /* 13px */
+  --font-size-sm: 0.875rem; /* 14px */
+  --font-size-md: 0.9375rem; /* 15px */
+  --font-size-lg: 1.0625rem; /* 17px */
+  --font-size-xl: 1.375rem; /* 22px */
+  --font-size-2xl: 1.875rem; /* 30px */
+  --font-size-3xl: 2.25rem; /* 36px */
+  --font-size-stat: 2rem; /* 32px: крупные числа в карточках */
+  --font-weight-regular: 500;
+  --font-weight-medium: 600;
+  --font-weight-bold: 700;
+  --font-weight-heavy: 800;
+  --line-height-tight: 1.2;
+  --line-height-base: 1.5;
+  --letter-spacing-caps: 0.08em;
+  --letter-spacing-tight: -0.02em;
+  --letter-spacing-title: -0.025em; /* заголовки страниц */
+  --letter-spacing-stat: -0.035em; /* крупные числа в карточках */
+
+  /* ---- Отступы ---- */
+  --space-0: 0.125rem; /* зазор между вплотную стоящими строками */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 3rem;
+  --space-9: 4.5rem;
+
+  /* ---- Скругления ---- */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+  --sensitive-blur: 0.45em; /* режим презентации: насколько размыто спрятанное (в долях размера текста) */
+
+  /* ---- Тени ---- */
+  --shadow-card: 0 1px 2px rgba(60, 44, 10, 0.04), 0 6px 24px rgba(60, 44, 10, 0.05);
+  --shadow-raised: 0 2px 4px rgba(60, 44, 10, 0.05), 0 12px 32px rgba(60, 44, 10, 0.1);
+  --shadow-pop: 0 4px 10px rgba(60, 44, 10, 0.06), 0 24px 56px rgba(60, 44, 10, 0.18);
+  --shadow-toast: 0 10px 30px rgba(23, 21, 15, 0.28);
+  --shadow-focus: 0 0 0 3px rgba(59, 111, 212, 0.28); /* поля ввода: рамка + мягкое свечение */
+  --focus-ring-width: 2px; /* кольцо фокуса для всего остального (клавиатура): outline, не перекрывается тенями */
+  --focus-ring-offset: 2px;
+
+  /* ---- Каркас и размеры ---- */
+  --sidebar-width: 17rem;
+  --sidebar-width-narrow: 4rem; /* узкое меню: только значки, подписи — всплывающими подсказками */
+  --topbar-height: 4.5rem;
+  --page-max-width: 120rem; /* рабочая область занимает всю ширину; предел нужен только на очень широких мониторах */
+  --page-padding: 2rem;
+  --control-height-sm: 2rem;
+  --control-height-md: 2.5rem;
+  --control-height-lg: 3rem;
+  --table-row-height: 3.25rem;
+  --table-row-muted-opacity: 0.5; /* строка «приглушена» (rowTone muted): выключена, но остаётся в таблице */
+  --table-height-sm: 18rem;
+  --table-height-md: 30rem;
+  --table-height-lg: 42rem;
+  /* Выпадающее меню: ширина по самому длинному пункту в этих пределах; дальше подпись переносится, а не обрезается */
+  --menu-min-width: 13rem; /* 208px */
+  --menu-max-width: 28rem; /* 448px */
+  --modal-width-sm: 26rem;
+  --modal-width-md: 36rem;
+  --modal-width-lg: 52rem;
+  --modal-width-xl: 62rem;
+  --content-narrow: 40rem;
+  --grid-min-sm: 14rem;
+  --grid-min-md: 19rem;
+  --grid-min-lg: 26rem;
+  /* Ширина полей ввода по смыслу значения: число и время, дата, выбор из списка и дата со временем, ссылка или название */
+  --field-width-xs: 7.5rem; /* 120 px */
+  --field-width-sm: 10rem; /* 160 px */
+  --field-width-md: 20rem; /* 320 px */
+  --field-width-lg: 32rem; /* 512 px */
+
+  /* Подсказка «?» (HelpTip): круглая кнопка и предельная ширина всплывающего текста */
+  --helptip-size: 1.125rem; /* 18px */
+  --helptip-width: 20rem; /* 320px */
+  /* Выбор магазина в шапке страницы: не растягивается на строку и не сжимается в ноль */
+  --header-select-width: 18rem; /* 288px */
+  --header-select-min: 15rem; /* 240px */
+  /* Запас высоты невидимых блоков длинных страниц (content-visibility): прокрутка не прыгает, пока блок не отрисован */
+  --section-intrinsic-height: 28rem;
+
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --icon-lg: 1.625rem;
+  --icon-xl: 2.5rem;
+
+  /* ---- Слои ---- */
+  --z-sticky: 5;
+  --z-sidebar: 20;
+  --z-bar: 30; /* плавающая плашка действий над выбранным: поверх страницы, под окнами */
+  --z-popover: 55;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* ---- Движение ---- */
+  --duration-fast: 120ms; /* наведение, фокус, нажатие */
+  --duration-base: 200ms; /* всплывающие окна, сообщения, смена страницы */
+  --duration-fade: 160ms; /* растворение при смене страницы и вкладки (View Transitions) */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --press-scale: 0.97; /* как сильно «вдавливается» кнопка или плитка при нажатии */
+  --lift: -1px; /* на сколько поднимается карточка-кнопка при наведении мышью */
+
+  /* ---- Значки-маски: свои значки календаря и часов в нативных полях даты и времени (рисуются цветом текста) ---- */
+  --icon-mask-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+  --icon-mask-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'/%3E%3C/svg%3E");
+}

@@ -1,0 +1,602 @@
+/* Каркас: боковое меню, верхняя строка, область страницы, быстрый переход, экран входа. Только токены. */
+
+.shell {
+  min-height: 100vh;
+}
+
+/* ---------- Боковое меню ---------- */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-width);
+  z-index: var(--z-sidebar);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  gap: var(--space-4);
+  background: var(--color-bg);
+}
+.sidebar__brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+}
+.sidebar__collapse {
+  display: inline-flex;
+  flex: none;
+}
+.sidebar__nav {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+}
+.sidebar__bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.brand__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-heavy);
+  font-size: var(--font-size-lg);
+  flex: none;
+}
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--line-height-tight);
+}
+.brand__name {
+  font-weight: var(--font-weight-heavy);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-tight);
+}
+.brand__tagline {
+  white-space: nowrap;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+.nav-group__title {
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 2.5rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  text-decoration: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  transition:
+    background var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+.nav-item:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+.nav-item.active {
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+}
+.nav-item__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-item__warn {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-warning);
+  flex: none;
+}
+/* Метка «скоро» у раздела в разработке: мелкий текст в тон меню, не кнопка. */
+.nav-item__tag {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+}
+.nav-item.active .nav-item__tag {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.nav-item.active .ui-count {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.disk-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+  color: inherit;
+}
+.disk-card:hover {
+  border-color: var(--color-border-strong);
+}
+.disk-card__label {
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+.disk-card__value {
+  font-weight: var(--font-weight-heavy);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-tight);
+}
+.disk-card__of {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.disk-card__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* Карточка архива: прячется в узком меню и когда окно невысокое (на 768 px пункты меню важнее), см. также AppShell */
+@media (max-height: 799.98px) {
+  .disk-card {
+    display: none;
+  }
+}
+
+/* ---------- Область справа ---------- */
+.shell__content {
+  margin-left: var(--sidebar-width);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.shell__backdrop {
+  display: none;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--page-padding);
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+.topbar__menu {
+  display: none;
+}
+.topbar__spacer {
+  flex: 1 1 auto;
+}
+.topbar__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(26rem, 100%);
+  height: var(--control-height-md);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-faint);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+.topbar__search:hover {
+  border-color: var(--color-border-strong);
+}
+.topbar__search-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar__date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-md);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+.topbar__date .ui-icon {
+  color: var(--color-text-muted);
+}
+
+.shell__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.shell__main:focus {
+  outline: none; /* в него переходят ссылкой «К содержимому страницы»: рамка вокруг всей страницы не нужна */
+}
+.page {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: var(--space-3) var(--page-padding) var(--space-9);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  animation: page-in var(--duration-base) var(--ease);
+}
+/* Смена страницы идёт через View Transitions (растворение): собственное появление страницы на это время не нужно */
+:root[data-view-transition] .page {
+  animation: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-fade);
+  animation-timing-function: var(--ease);
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.page-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.page-fallback__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--grid-min-sm), 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+/* ---------- Узкое меню: только значки (окно уже 1500 px или выбрано кнопкой) ---------- */
+.shell[data-nav-narrow] {
+  --sidebar-width: var(--sidebar-width-narrow);
+}
+.shell[data-nav-narrow] .sidebar {
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+.shell[data-nav-narrow] .sidebar__brand {
+  flex-direction: column;
+  padding: 0;
+  gap: var(--space-3);
+}
+.shell[data-nav-narrow] .sidebar__nav {
+  margin: 0;
+  padding: 0;
+  gap: var(--space-3);
+  overflow-x: hidden;
+}
+.shell[data-nav-narrow] .nav-group__title {
+  display: none;
+}
+/* Заголовков групп нет: группы разделены тонкой чертой */
+.shell[data-nav-narrow] .nav-group + .nav-group {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-strong);
+}
+.shell[data-nav-narrow] .nav-item {
+  position: relative;
+  justify-content: center;
+  width: 2.5rem;
+  padding: 0;
+}
+.shell[data-nav-narrow] .nav-item__label,
+.shell[data-nav-narrow] .nav-item__tag {
+  display: none;
+}
+.shell[data-nav-narrow] .nav-item__warn {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
+.shell[data-nav-narrow] .sidebar__bottom {
+  align-items: center;
+}
+
+@media (max-width: 64rem) {
+  /* Выезжающее меню всегда полное: кнопка сворачивания там не нужна */
+  .sidebar__collapse {
+    display: none;
+  }
+  /* Закрытое меню спрятано и от глаз, и от клавиатуры (visibility), иначе Tab бродил бы по невидимым ссылкам. */
+  .sidebar {
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition:
+      transform var(--duration-base) var(--ease),
+      visibility 0s linear var(--duration-base);
+    box-shadow: var(--shadow-pop);
+    background: var(--color-bg);
+  }
+  .shell[data-nav-open] .sidebar {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .shell[data-nav-open] .shell__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-sidebar) - 1);
+    background: var(--color-overlay);
+  }
+  .shell__content {
+    margin-left: 0;
+  }
+  .topbar {
+    padding: 0 var(--space-4);
+  }
+  .topbar__menu {
+    display: block;
+  }
+  .page {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}
+@media (max-width: 48rem) {
+  .topbar__date,
+  .topbar__search-text,
+  .topbar__search .ui-kbd {
+    display: none;
+  }
+  .topbar__search {
+    width: var(--control-height-md);
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* ---------- Быстрый переход ---------- */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: var(--color-overlay);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh var(--space-4) var(--space-4);
+  animation: ui-fade var(--duration-base) var(--ease);
+}
+.palette {
+  width: 100%;
+  max-width: 38rem;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-popover-bg);
+  border: 1px solid var(--color-popover-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  animation: ui-pop var(--duration-base) var(--ease);
+}
+.palette__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-faint);
+}
+.palette__search input {
+  flex: 1 1 auto;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: var(--font-size-lg);
+  color: var(--color-text);
+  min-width: 0;
+}
+.palette__list {
+  overflow-y: auto;
+  padding: var(--space-2);
+}
+.palette__group {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+.palette__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+.palette__item[data-active] {
+  background: color-mix(in srgb, var(--color-text) 9%, var(--color-popover-bg));
+}
+.palette__item .ui-icon:last-child {
+  color: var(--color-text-faint);
+  opacity: 0;
+}
+.palette__item[data-active] .ui-icon:last-child {
+  opacity: 1;
+}
+.palette__title {
+  flex: 1 1 auto;
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-sm);
+}
+.palette__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-faint);
+}
+.palette__empty {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.palette__foot {
+  display: flex;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Экран входа ---------- */
+.auth {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: var(--color-bg);
+}
+.auth__panel {
+  width: 100%;
+  max-width: 26rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.auth__brand {
+  display: flex;
+  justify-content: center;
+}
+.auth__card {
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-raised);
+  border: 1px solid var(--color-border);
+  padding: var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.auth__title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-title);
+  text-wrap: balance;
+}
+.auth__text {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-1);
+}
+.auth__foot {
+  text-align: center;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-faint);
+}
+
+/* Плашка «Приложение обновилось»: поверх любой страницы */
+.update-notice {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: var(--z-toast);
+  max-width: 44rem;
+  margin: 0 auto;
+  box-shadow: var(--shadow-toast);
+  border-radius: var(--radius-md);
+}
+
+/* Плашка «На паузе: …» под шапкой на любой странице */
+.pause-notice {
+  max-width: var(--page-max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-3) var(--page-padding) 0;
+}
+
+/* ---------- Метка «Режим презентации» в шапке (нажатие выключает режим) ---------- */
+.topbar__presentation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-md);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.topbar__presentation:hover {
+  filter: brightness(0.97);
+}
+@media (max-width: 48rem) {
+  .topbar__presentation-text {
+    display: none;
+  }
+  .topbar__presentation {
+    padding: 0 var(--space-3);
+  }
+}

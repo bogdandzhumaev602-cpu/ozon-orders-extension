@@ -1,0 +1,502 @@
+/* Поверх страницы и состояния: окна, меню, всплывающие сообщения, пустые и загрузочные состояния. Только токены. */
+
+/* ---------- Окно ---------- */
+.ui-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: var(--color-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  animation: ui-fade var(--duration-base) var(--ease);
+}
+.ui-modal {
+  width: 100%;
+  max-height: calc(100vh - var(--space-7));
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+  animation: ui-pop var(--duration-base) var(--ease);
+  overflow: hidden;
+}
+.ui-modal[data-size='sm'] {
+  max-width: var(--modal-width-sm);
+}
+.ui-modal[data-size='md'] {
+  max-width: var(--modal-width-md);
+}
+.ui-modal[data-size='lg'] {
+  max-width: var(--modal-width-lg);
+}
+.ui-modal[data-size='xl'] {
+  max-width: var(--modal-width-xl);
+}
+.ui-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-3) var(--space-6);
+}
+.ui-modal__title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+  padding-top: var(--space-1);
+}
+.ui-modal__description {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.ui-modal__body {
+  padding: var(--space-2) var(--space-6) var(--space-5);
+  overflow: auto;
+}
+.ui-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.ui-confirm-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* ---------- Меню ---------- */
+.ui-menu {
+  position: fixed;
+  z-index: var(--z-popover);
+  /* Ширина по самому длинному пункту, но не шире окна: длинная подпись переносится на вторую строку, не обрезается */
+  width: max-content;
+  min-width: var(--menu-min-width);
+  max-width: min(var(--menu-max-width), calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-2);
+  /* Свои токены поповера: в тёмной теме меню светлее карточек под ним и с заметной рамкой, иначе оно с ними сливается */
+  background: var(--color-popover-bg);
+  border: 1px solid var(--color-popover-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  animation: ui-pop var(--duration-fast) var(--ease);
+  display: flex;
+  flex-direction: column;
+}
+.ui-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+.ui-menu__item:hover:not(:disabled),
+.ui-menu__item:focus-visible {
+  background: color-mix(in srgb, var(--color-text) 9%, var(--color-popover-bg));
+}
+.ui-menu__item:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+.ui-menu__item:disabled {
+  opacity: 0.45;
+}
+.ui-menu__item[data-tone='danger'] {
+  color: var(--color-negative);
+}
+.ui-menu__text {
+  flex: 1 1 auto;
+}
+.ui-menu__hint {
+  flex: none;
+  white-space: nowrap; /* подсказка («Ctrl C») не переносится: переносится только подпись пункта */
+  color: var(--color-text-faint);
+  font-size: var(--font-size-xs);
+}
+.ui-menu__divider {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--color-popover-border);
+  opacity: 0.6;
+}
+.ui-menu__label {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+
+/* Выпадающий список с поиском (SearchSelect): панель в стиле меню, не уже кнопки. */
+.ui-searchselect__panel {
+  max-width: 28rem;
+  gap: var(--space-1);
+}
+.ui-searchselect__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  height: var(--control-height-sm);
+  border: 1px solid var(--color-popover-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-faint);
+}
+.ui-searchselect__search:focus-within {
+  border-color: var(--color-text);
+}
+.ui-searchselect__search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+.ui-searchselect__list {
+  display: flex;
+  flex-direction: column;
+  max-height: 16rem;
+  overflow-y: auto;
+  outline: none;
+}
+.ui-searchselect__option {
+  cursor: pointer;
+}
+.ui-searchselect__option[data-active] {
+  background: color-mix(in srgb, var(--color-text) 9%, var(--color-popover-bg));
+}
+.ui-searchselect__option[data-selected] {
+  font-weight: var(--font-weight-bold);
+}
+.ui-searchselect__check {
+  display: inline-flex;
+  width: var(--icon-sm);
+  flex: 0 0 auto;
+}
+.ui-searchselect__empty {
+  padding: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-faint);
+}
+
+/* ---------- Всплывающие сообщения ---------- */
+.ui-toasts {
+  position: fixed;
+  z-index: var(--z-toast);
+  bottom: var(--space-6);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+  width: min(32rem, calc(100vw - var(--space-6)));
+}
+.ui-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+  box-shadow: var(--shadow-toast);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  animation: ui-toast-in var(--duration-base) var(--ease);
+}
+.ui-toast[data-tone='success'] > .ui-icon {
+  color: var(--color-inverse-positive);
+}
+.ui-toast[data-tone='error'] > .ui-icon {
+  color: var(--color-inverse-negative);
+}
+/* Сообщение «чёрное» (в тёмной теме светлое): кольцо фокуса берём в цвет акцента этой поверхности. */
+.ui-toast :focus-visible {
+  outline-color: var(--color-inverse-accent);
+}
+.ui-toast__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ui-toast__action {
+  border: 0;
+  background: transparent;
+  color: var(--color-inverse-accent);
+  font-weight: var(--font-weight-heavy);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+}
+.ui-toast__action:hover {
+  background: color-mix(in srgb, var(--color-inverse-accent) 18%, transparent);
+}
+.ui-toast__close {
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  color: var(--color-inverse-muted);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+}
+.ui-toast__close:hover {
+  color: var(--color-inverse-text);
+}
+@keyframes ui-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ---------- Состояния ---------- */
+.ui-skeleton {
+  display: block;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(90deg, var(--color-skeleton) 25%, var(--color-skeleton-shine) 50%, var(--color-skeleton) 75%);
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.4s linear infinite;
+}
+.ui-skeleton[data-variant='line'] {
+  height: 0.9rem;
+}
+.ui-skeleton[data-variant='title'] {
+  height: 1.6rem;
+  border-radius: var(--radius-sm);
+}
+.ui-skeleton[data-variant='block'] {
+  height: 8rem;
+  border-radius: var(--radius-md);
+}
+.ui-skeleton[data-variant='stat'] {
+  height: 7.5rem;
+  border-radius: var(--radius-lg);
+}
+.ui-skeleton[data-variant='circle'] {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-pill);
+}
+.ui-skeleton[data-width='sm'] {
+  width: 30%;
+}
+.ui-skeleton[data-width='md'] {
+  width: 60%;
+}
+.ui-skeleton[data-width='lg'] {
+  width: 80%;
+}
+.ui-skeleton[data-width='full'] {
+  width: 100%;
+}
+.ui-skeleton[data-variant='circle'][data-width] {
+  width: 2.5rem;
+}
+.ui-skeleton-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+@keyframes ui-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.ui-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+}
+
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-7) var(--space-4);
+}
+.ui-empty__icon {
+  display: inline-flex;
+  color: var(--color-text-faint);
+}
+.ui-empty__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+.ui-empty__text {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  max-width: 28rem;
+}
+.ui-empty__action {
+  margin-top: var(--space-3);
+}
+
+.ui-error-note,
+.ui-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+}
+.ui-error-note {
+  background: var(--color-negative-soft);
+  color: var(--color-text);
+}
+.ui-error-note__icon {
+  color: var(--color-negative);
+  display: inline-flex;
+}
+.ui-error-note__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ui-banner {
+  background: var(--color-info-soft);
+  align-items: flex-start;
+}
+.ui-banner[data-tone='warning'] {
+  background: var(--color-warning-soft);
+}
+.ui-banner[data-tone='negative'] {
+  background: var(--color-negative-soft);
+}
+.ui-banner[data-tone='positive'] {
+  background: var(--color-positive-soft);
+}
+.ui-banner__icon {
+  display: inline-flex;
+  padding-top: 1px;
+  color: var(--color-info);
+}
+.ui-banner[data-tone='warning'] .ui-banner__icon {
+  color: var(--color-warning);
+}
+.ui-banner[data-tone='negative'] .ui-banner__icon {
+  color: var(--color-negative);
+}
+.ui-banner[data-tone='positive'] .ui-banner__icon {
+  color: var(--color-positive);
+}
+.ui-banner__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+.ui-banner__title {
+  font-weight: var(--font-weight-bold);
+}
+.ui-banner__text {
+  color: var(--color-text-muted);
+}
+.ui-banner__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex: none;
+  align-self: center;
+}
+
+/* ---------- Подсказка «?» (HelpTip) ---------- */
+.ui-helptip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  vertical-align: middle;
+}
+.ui-helptip__button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--helptip-size);
+  height: var(--helptip-size);
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-faint);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  transition: color var(--duration-fast) var(--ease);
+}
+/* Нажимаемая область больше видимого кружка (не меньше 24 px) */
+.ui-helptip__button::after {
+  content: '';
+  position: absolute;
+  inset: -0.2rem;
+}
+.ui-helptip__button:hover,
+.ui-helptip__button[data-open] {
+  color: var(--color-text);
+}
+.ui-helptip__bubble {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-popover);
+  width: max-content;
+  max-width: min(var(--helptip-width), calc(100vw - 2 * var(--space-2)));
+  /* Длиннее окна — своя прокрутка, а не обрезанный низ */
+  max-height: calc(100vh - 2 * var(--space-2));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-popover-bg);
+  border: 1px solid var(--color-popover-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-base);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  /* Пока положение не посчитано (до первой отрисовки), подсказки не видно */
+  visibility: hidden;
+}
+.ui-helptip__bubble[data-ready] {
+  visibility: visible;
+  animation: ui-fade var(--duration-fast) var(--ease);
+}

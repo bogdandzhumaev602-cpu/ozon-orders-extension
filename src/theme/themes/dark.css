@@ -1,0 +1,94 @@
+/* Тёмная тема: тот же набор токенов, тёплый тёмный фон. Переопределяются только цвета и тени. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #151410;
+  --color-surface: #201e19;
+  --color-surface-2: #282620;
+  --color-surface-3: #322f27;
+  --color-border: #34312a;
+  --color-border-strong: #494539;
+  --color-control-border: #737067;
+  --color-field-border: #3d3a31;
+
+  --color-text: #f3efe5;
+  --color-text-muted: #aaa493;
+  --color-text-faint: #9a968a;
+
+  --color-inverse-bg: #f3efe5;
+  --color-inverse-hover: #ffffff;
+  --color-inverse-text: #17150f;
+  --color-inverse-muted: #6f6a5e;
+  --color-inverse-accent: #7a5d00;
+  --color-inverse-positive: #167646;
+  --color-inverse-negative: #ba3d35;
+
+  --color-accent: #f6c945;
+  --color-accent-strong: #ffd95e;
+  --color-accent-soft: #3d3516;
+  --color-on-accent: #17150f;
+
+  --color-positive: #43c183;
+  --color-positive-soft: #1b3a2b;
+  --color-negative: #f0706a;
+  --color-negative-soft: #43211f;
+  --color-warning: #e3a63c;
+  --color-warning-soft: #3d2f12;
+  --color-pending: #f2cf62;
+  --color-pending-soft: #3d3516;
+  --color-info: #8fb0e3;
+  --color-info-soft: #1f2d44;
+
+  /* Жёлтый акцент в тёмной теме тот же, что в светлой: цвета на нём остаются прежними */
+  --color-negative-on-accent: #8a1a14;
+  --color-positive-on-accent: #0b5a32;
+  --color-warning-on-accent: #6b4200;
+
+  --color-popover-bg: #2d2b24; /* светлее карточки (#201e19) и подложки (#282620) */
+  --color-popover-border: #6b6759;
+
+  --color-focus: #7ba2ee;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-skeleton: #2b2922;
+  --color-skeleton-shine: #36332a;
+
+  --color-chart-bar: #3c392f;
+  --color-chart-bar-hover: #55513f;
+  --color-chart-line: #f3efe5;
+  --color-chart-plan: #6c6757;
+  --color-chart-2: #f3efe5;
+  --color-chart-3: #43c183;
+  --color-chart-4: #8fb0e3;
+  --color-chart-5: #e49a58;
+  --color-chart-6: #b896e3;
+  --color-chart-7: #ee7a8d;
+  --color-chart-8: #4fc3d4;
+  --color-chart-9: #b5c552;
+  --color-chart-10: #9c91ee;
+  --color-chart-11: #c99a6a;
+  --color-chart-12: #9fb0be;
+  --color-tint-yellow: #3d3516;
+  --color-tint-green: #1b3a2b;
+  --color-tint-blue: #1f2d44;
+  --color-tint-rose: #43211f;
+  --color-tint-violet: #2f2542;
+  --color-tint-sand: #302d24;
+  --color-tint-text-yellow: #f2cf62;
+  --color-tint-text-green: #6fd5a0;
+  --color-tint-text-blue: #a8c3ee;
+  --color-tint-text-rose: #f39a96;
+  --color-tint-text-violet: #c9aef0;
+  --color-tint-text-sand: #cbc4b0;
+
+  --color-heat-low: #6a2d29;
+  --color-heat-mid: #5a4a1a;
+  --color-heat-high: #1f5a3e;
+  --color-heat-text: #f3efe5;
+
+  /* Тонкий светлый край сверху даёт карточке объём без тяжёлых теней */
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 24px rgba(0, 0, 0, 0.25);
+  --shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 4px 10px rgba(0, 0, 0, 0.4), 0 24px 56px rgba(0, 0, 0, 0.55);
+  --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.6);
+  --shadow-focus: 0 0 0 3px rgba(123, 162, 238, 0.35);
+}

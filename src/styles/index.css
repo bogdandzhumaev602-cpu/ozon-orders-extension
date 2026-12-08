@@ -1,0 +1,6 @@
+/* Порядок важен: основа -> элементы -> данные -> окна -> каркас. Токены подключаются раньше, в main.tsx. */
+@import './base.css';
+@import './components.css';
+@import './data.css';
+@import './overlay.css';
+@import './layout.css';

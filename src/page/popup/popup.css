@@ -1,0 +1,214 @@
+/* Окно расширения: своё неброское оформление (не набор MP Hub). Шрифт и тема — как у браузера; серые тона, без плашек. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --text: #202124;
+  --muted: #6f7378;
+  --line: #ececec;
+  --hover: #f3f3f3;
+  --accent: #202124;
+  --positive: #2f7d4f;
+  --negative: #b3423a;
+  --warn: #8a5a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #202124;
+    --text: #e3e3e3;
+    --muted: #9aa0a6;
+    --line: #34373b;
+    --hover: #2b2d30;
+    --accent: #e3e3e3;
+    --positive: #7cc49a;
+    --negative: #e08c84;
+    --warn: #d9b25f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  width: 340px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+.popup {
+  position: relative;
+  padding: 12px 14px 10px;
+}
+p {
+  margin: 0;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 1px solid var(--muted);
+  outline-offset: 2px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 11.5px;
+}
+.warn {
+  color: var(--warn);
+  font-size: 12px;
+}
+
+/* тонкая полоска хода обновления по верхнему краю окна */
+.progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: calc(var(--p, 0) * 100%);
+  min-width: 8%;
+  background: var(--muted);
+  transition: width 0.3s ease;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.head__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 24px;
+  text-align: center;
+  flex: none;
+}
+.icon:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.tabs {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.tab {
+  color: var(--muted);
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab--on {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.check input {
+  margin: 0;
+  accent-color: var(--muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+.row {
+  display: grid;
+  grid-template-columns: 104px auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+}
+.row__label {
+  color: var(--muted);
+}
+.row__value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.row__value--strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.row__note {
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row__note--positive {
+  color: var(--positive);
+}
+.row__note--negative {
+  color: var(--negative);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.link {
+  color: var(--text);
+  font-size: 12px;
+}
+.link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.link--muted {
+  color: var(--muted);
+}
