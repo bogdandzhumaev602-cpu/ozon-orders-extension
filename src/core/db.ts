@@ -168,17 +168,6 @@ export async function skuLookup(companyId: string): Promise<(offer: string) => s
   }
 }
 
-/** Уже известная валюта покупателя отправлений (чтобы не спрашивать кабинет повторно при каждом обновлении). */
-export async function knownCurrencies(companyId: string, numbers: string[]): Promise<Record<string, string>> {
-  const index = (await db()).transaction('postings').store.index('by_number')
-  const out: Record<string, string> = {}
-  for (const number of numbers) {
-    const row = await index.get(IDBKeyRange.only([companyId, number]))
-    if (row?.buyer_currency) out[number] = row.buyer_currency
-  }
-  return out
-}
-
 // ---------- расход ----------
 
 export async function putSpend(companyId: string, days: Record<string, number>): Promise<void> {

@@ -4,6 +4,8 @@
 // Адреса кабинета внутренние и недокументированные, поэтому форма ответа проверяется строго: всё неожиданное —
 // ParseError с понятным текстом (обновление остановится и покажет причину), а не «ноль заказов».
 // Деньги — целые копейки; сумма строки (цена × количество) считается из точных десятичных чисел до округления до копеек.
+// Цена реализации берётся как в ленте Ozon, без поправок по стране покупателя (у покупателей из Беларуси в ней есть их
+// НДС 20 %, главная Ozon показывает без него — разница до долей процента; решение пользователя 2026-12-08).
 // День заказа и даты расхода — по Москве (так считает Ozon). Персональных данных покупателя (имя, адрес, телефон)
 // разбор не читает: из отправления берутся только номера, статус, время, кластеры и товары.
 import DecimalBase from 'decimal.js-light'
@@ -13,13 +15,6 @@ import { MSK, dayIn } from './dates'
 const Decimal = DecimalBase.clone({ precision: 28, rounding: DecimalBase.ROUND_HALF_UP })
 type Dec = InstanceType<typeof Decimal>
 
-// С 16.11.2026 (21:00 МСК) цена реализации заказов покупателей из Беларуси в ленте включает НДС 20 %, а главная Ozon
-// («Заказано», рубли) считает её без НДС: цена / 1,2. До этого момента цена в ленте уже без НДС.
-// Предельная цена у заказов из Беларуси такая же, как по России, её не трогаем.
-export const BELARUS_VAT_FROM = Date.UTC(2026, 10, 16, 18, 0, 0) // 21:00 МСК
-const BELARUS_VAT = new Decimal('1.2')
-export const BELARUS_CLUSTER = 'Беларусь'
-export const BELARUS_CURRENCY = 'BYN'
 export const CANCELLED = 'cancelled'
 /** Отменой считается любой статус, начинающийся с «cancel» (cancelled, cancelled_from_split_pending…). */
 export const CANCEL_PREFIX = 'cancel'
@@ -41,7 +36,6 @@ export interface PostingRow {
   order_day: string
   cluster_from: string
   cluster_to: string
-  buyer_currency: string
   sku: string
   offer_id: string
   qty: number
@@ -126,7 +120,7 @@ function quantity(raw: unknown, number: string): number {
 
 type Line = Pick<PostingRow, 'sku' | 'offer_id' | 'qty' | 'price_limit_kop' | 'price_sold_kop' | 'amount_limit_kop' | 'amount_sold_kop'>
 
-function productLine(product: unknown, number: string, scheme: Scheme, lookup: SkuLookup | undefined, withoutVat: boolean): Line {
+function productLine(product: unknown, number: string, scheme: Scheme, lookup: SkuLookup | undefined): Line {
   if (!isObj(product)) throw new ParseError(`У отправления ${number} товар записан не так, как ждали.`)
   for (const key of ['price', 'selling_price', 'quantity']) {
     if (!(key in product)) throw new ParseError(`У товара в отправлении ${number} нет поля «${key}»: Ozon изменил ответ кабинета.`)
@@ -144,8 +138,7 @@ function productLine(product: unknown, number: string, scheme: Scheme, lookup: S
   }
   const qty = quantity(product.quantity, number)
   const limit = rubFromDecimal(product.price, `price у ${number}`)
-  let sold = rubFromMoney(product.selling_price, `selling_price у ${number}`)
-  if (withoutVat) sold = sold.div(BELARUS_VAT) // заказ из Беларуси после 16.11: как на главной Ozon, без НДС 20 %
+  const sold = rubFromMoney(product.selling_price, `selling_price у ${number}`)
   return {
     sku,
     offer_id: offer,
@@ -191,59 +184,17 @@ export function pagePostingNumbers(result: unknown): string[] {
   return [...out]
 }
 
-/** С этого момента цена реализации заказов из Беларуси в ленте с НДС: нужна страна покупателя. */
-export function needsCurrency(moment: number): boolean {
-  return moment >= BELARUS_VAT_FROM
-}
-
-/** Номера отправлений FBS страницы, у которых нужна валюта покупателя (в обработке после переключения). */
-export function fbsNumbersNeedingCurrency(result: unknown): string[] {
-  if (!isObj(result) || !Array.isArray(result.postings)) return []
-  const out: string[] = []
-  for (const posting of result.postings) {
-    if (!isObj(posting)) continue
-    const number = str(posting.posting_number).trim()
-    const raw = posting.in_process_at || posting.order_created_at
-    let moment: number | null = null
-    if (raw) {
-      try {
-        moment = parseMoment(raw, 'in_process_at')
-      } catch {
-        moment = null
-      }
-    }
-    if (number && moment !== null && needsCurrency(moment)) out.push(number)
-  }
-  return out
-}
-
-/** Подробности отправления FBS (result ответа v2/fbs/posting/get) -> валюта покупателя товаров («BYN», «RUB»…). */
-export function buyerCurrencyOf(detail: unknown): string {
-  if (!isObj(detail) || !Array.isArray(detail.products) || detail.products.length === 0) {
-    throw new ParseError('В подробностях отправления FBS нет списка товаров: Ozon изменил ответ кабинета.')
-  }
-  const codes = new Set<string>()
-  for (const p of detail.products) if (isObj(p)) codes.add(str(p.customer_currency_code).trim().toUpperCase())
-  codes.delete('')
-  if (codes.size !== 1) {
-    throw new ParseError('В подробностях отправления FBS не указана валюта покупателя (customer_currency_code): Ozon изменил ответ кабинета.')
-  }
-  return [...codes][0].slice(0, 3)
-}
-
 export interface ParseOptions {
   scheme: Scheme
   tz?: string
   lookup?: SkuLookup
-  /** Валюта покупателя FBS по номеру отправления (у FBS в ленте страны нет); у FBO страна — кластер. */
-  currencies?: Record<string, string>
 }
 
 /**
  * Страница ответа списка отправлений (содержимое поля result) -> [строки, курсор следующей страницы].
  * Пустой курсор — конец списка. FBO: курсор пустой/отсутствует; FBS: есть ещё и has_next.
  */
-export function parsePostings(result: unknown, { scheme, tz = MSK, lookup, currencies }: ParseOptions): [PostingRow[], string] {
+export function parsePostings(result: unknown, { scheme, tz = MSK, lookup }: ParseOptions): [PostingRow[], string] {
   if (!isObj(result) || !Array.isArray(result.postings)) {
     throw new ParseError('В ответе кабинета нет списка отправлений (result.postings): Ozon изменил ответ или показал не ту страницу.')
   }
@@ -259,8 +210,6 @@ export function parsePostings(result: unknown, { scheme, tz = MSK, lookup, curre
     if (!Array.isArray(products)) throw new ParseError(`У отправления ${number} нет списка товаров (products).`)
     const created = parseMoment(posting.order_created_at, 'order_created_at')
     const inProcess = posting.in_process_at ? parseMoment(posting.in_process_at, 'in_process_at') : null
-    const clusterTo = str(posting.cluster_to || '')
-    const buyerCurrency = scheme === 'fbo' ? (clusterTo === BELARUS_CLUSTER ? BELARUS_CURRENCY : '') : (currencies ?? {})[number] ?? ''
     const base = {
       scheme,
       posting_number: number,
@@ -271,11 +220,9 @@ export function parsePostings(result: unknown, { scheme, tz = MSK, lookup, curre
       // День заказа — как на главной Ozon: по переходу в обработку (in_process_at), по Москве. Нет — по созданию.
       order_day: orderDay(inProcess ?? created, tz),
       cluster_from: str(posting.cluster_from || ''),
-      cluster_to: clusterTo,
-      buyer_currency: buyerCurrency,
+      cluster_to: str(posting.cluster_to || ''),
     }
-    const withoutVat = buyerCurrency === BELARUS_CURRENCY && needsCurrency(inProcess ?? created)
-    const lines = merge(products.map((p) => productLine(p, number, scheme, lookup, withoutVat)))
+    const lines = merge(products.map((p) => productLine(p, number, scheme, lookup)))
     for (const line of lines) {
       const key = `${number}\u0000${line.sku}\u0000${line.offer_id}`
       if (seen.has(key)) continue // то же отправление на другой странице курсора: остаётся первая запись

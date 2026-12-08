@@ -7,7 +7,7 @@
 import { CabinetClient, CabinetError, LoginRequired, type CabinetPage } from './cabinet'
 import { dayList, mskIso, mskMoment, mskToday, shiftDay } from './dates'
 import * as store from './db'
-import { ParseError, buyerCurrencyOf, fbsNumbersNeedingCurrency, pagePostingNumbers, parseAdStats, parsePostings, type Scheme } from './parse'
+import { ParseError, pagePostingNumbers, parseAdStats, parsePostings, type Scheme } from './parse'
 import type { Settings } from './settings'
 import type { ShopRecord } from './views'
 
@@ -83,20 +83,6 @@ export class Refresher {
     this.check()
   }
 
-  /** Валюта покупателя отправлений FBS страницы, ушедших в обработку после 16.11: в ленте FBS страны нет, она есть
-   * только в подробностях отправления. Известные берутся из базы, остальные — по одному запросу на отправление. */
-  private async fbsCurrencies(shop: ShopRecord, result: unknown): Promise<Record<string, string>> {
-    const numbers = fbsNumbersNeedingCurrency(result)
-    if (!numbers.length) return {}
-    const known = await store.knownCurrencies(shop.company_id, numbers)
-    for (const number of numbers) {
-      if (number in known) continue
-      this.check()
-      known[number] = buyerCurrencyOf(await this.client.fbsDetail(shop.company_id, number))
-    }
-    return known
-  }
-
   async refreshShop(shop: ShopRecord, share: [number, number]): Promise<RefreshResult['shops'][number]> {
     const name = shop.name
     const last = mskToday(this.now())
@@ -126,8 +112,7 @@ export class Refresher {
           const lookup = scheme === 'fbs' ? await store.skuLookup(shop.company_id) : undefined
           for await (const result of source(shop.company_id, start, end, name)) {
             number += 1
-            const currencies = scheme === 'fbs' ? await this.fbsCurrencies(shop, result) : undefined
-            const [rows] = parsePostings(result, { scheme, lookup, currencies })
+            const [rows] = parsePostings(result, { scheme, lookup })
             this.check()
             await store.replacePostings(shop.company_id, rows, pagePostingNumbers(result)) // одна транзакция на страницу
             schemeRows += rows.length

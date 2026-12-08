@@ -9,10 +9,9 @@ export const CABINET_ORIGIN = 'https://seller.ozon.ru'
 export const CABINET_URL = `${CABINET_ORIGIN}/app/postings/fbo` // куда отправлять пользователя, если кабинет не открыт
 export const FBO_PATH = '/api/site/fbo-posting-service/posting/list'
 export const FBS_PATH = '/api/posting-service/seller-ui/fbs/posting/list'
-export const FBS_DETAIL_PATH = '/api/posting-service/v2/fbs/posting/get' // подробности отправления: валюта покупателя
 export const ADS_PATH = '/performance-api/seller-api/adv-performance-adrev/adrev/v1/stats'
 /** Только эти адреса расширение вызывает в кабинете — все они читают данные (POST здесь — это поиск с фильтром). */
-export const ALLOWED_PATHS = [FBO_PATH, FBS_PATH, FBS_DETAIL_PATH, ADS_PATH] as const
+export const ALLOWED_PATHS = [FBO_PATH, FBS_PATH, ADS_PATH] as const
 export const PAGE_LIMIT = 1000
 export const MAX_PAGES = 300 // предохранитель от бесконечного курсора
 export const LOGIN_MARKERS = ['/login', '/auth', 'sso.', 'passport', 'id.ozon', 'signin', 'registration']
@@ -175,14 +174,6 @@ export class CabinetClient {
       seen.add(cursor)
     }
     throw new CabinetError(`Список заказов FBS длиннее ${MAX_PAGES} страниц: чтение остановлено.`)
-  }
-
-  /** Подробности одного отправления FBS (только чтение): из них берётся валюта покупателя. Личные данные покупателя в
-   * ответе есть, но расширение их не читает и не сохраняет. */
-  async fbsDetail(companyId: string, postingNumber: string): Promise<unknown> {
-    const company = /^\d+$/.test(companyId) ? Number(companyId) : companyId
-    const data = await this.post(FBS_DETAIL_PATH, { posting_number: postingNumber, company_id: company })
-    return isObj(data) ? data.result : undefined
   }
 
   /** «Продвижение → Аналитика продвижения»: расход по дням. Магазин выбирает только x-o3-company-id. */

@@ -1,7 +1,7 @@
 {
   "name": "ozon-orders-extension",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "description": "Расширение браузера «Заказы и ДРР для Ozon»: заказы, расход на рекламу, ДРР и СПП по магазинам из кабинета продавца",
   "scripts": {

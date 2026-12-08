@@ -200,37 +200,24 @@ describe('расход на рекламу', () => {
   })
 })
 
-describe('Беларусь', () => {
-  it('заказ после переключения считается как на главной Ozon', () => {
-    const after = fboPosting('400-1', '2026-11-18T10:00:00Z', { price: '300.00' })
-    after.cluster_to = 'Беларусь'
-    after.products[0].selling_price = money(232, 740000000)
-    const before = fboPosting('401-1', '2026-11-16T10:00:00Z', { price: '300.00' })
-    before.cluster_to = 'Беларусь'
-    before.products[0].selling_price = money(193, 580000000)
+describe('Беларусь и Казахстан', () => {
+  it('цена реализации — как в ленте Ozon, без поправок по стране; предельная не меняется', () => {
+    // решение пользователя 2026-12-08: у покупателей из Беларуси в цене реализации их НДС 20 % — считаем как есть
+    const belarus = fboPosting('400-1', '2026-11-18T10:00:00Z', { price: '300.00' })
+    belarus.cluster_to = 'Беларусь'
+    belarus.products[0].selling_price = money(232, 740000000)
     const russia = fboPosting('402-1', '2026-11-18T10:00:00Z', { price: '300.00' })
     russia.products[0].selling_price = money(232, 740000000)
-    const [rows] = parse.parsePostings({ postings: [after, before, russia], cursor: '' }, { scheme: 'fbo', tz: MSK })
-    const by = Object.fromEntries(rows.map((r) => [r.posting_number, r]))
-    expect(by['400-1'].buyer_currency).toBe('BYN')
-    expect(by['400-1'].amount_sold_kop).toBe(19395) // 232,74 / 1,2 = 193,95
-    expect(by['400-1'].amount_limit_kop).toBe(30000) // предельная не трогается
-    expect(by['401-1'].amount_sold_kop).toBe(19358) // до переключения — как в ленте
-    expect(by['402-1'].amount_sold_kop).toBe(23274)
-    expect(by['402-1'].buyer_currency).toBe('')
+    const [rows] = parse.parsePostings({ postings: [belarus, russia], cursor: '' }, { scheme: 'fbo', tz: MSK })
+    expect(rows.map((r) => r.amount_sold_kop)).toEqual([23274, 23274])
+    expect(rows.map((r) => r.amount_limit_kop)).toEqual([30000, 30000])
+    expect(rows[0].cluster_to).toBe('Беларусь')
   })
 
-  it('FBS: страна покупателя из подробностей отправления', () => {
+  it('FBS: суммы как в ленте, подробности отправления не нужны', () => {
     const posting = fbsPosting('500-1', '2026-11-25T11:52:42Z', { price: '27500.0000', sold: 18649, nanos: 450000000 })
-    const page = { postings: [posting], has_next: false, cursor: '' }
-    expect(parse.fbsNumbersNeedingCurrency(page)).toEqual(['500-1'])
-    const currency = parse.buyerCurrencyOf({ products: [{ customer_currency_code: 'BYN' }] })
-    const [rows] = parse.parsePostings(page, { scheme: 'fbs', tz: MSK, currencies: { '500-1': currency } })
-    expect(rows[0].buyer_currency).toBe('BYN')
-    expect(rows[0].amount_sold_kop).toBe(1554121) // 18 649,45 / 1,2 — как на главной Ozon
+    const [rows] = parse.parsePostings({ postings: [posting], has_next: false, cursor: '' }, { scheme: 'fbs', tz: MSK })
+    expect(rows[0].amount_sold_kop).toBe(1864945)
     expect(rows[0].amount_limit_kop).toBe(2750000)
-    const old = fbsPosting('501-1', '2026-11-10T10:00:00Z')
-    expect(parse.fbsNumbersNeedingCurrency({ postings: [old], has_next: false })).toEqual([])
-    expect(() => parse.buyerCurrencyOf({ products: [{}] })).toThrow(parse.ParseError)
   })
 })

@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ADS_PATH, CABINET_URL, FBO_PATH, FBS_DETAIL_PATH, FBS_PATH, LoginRequired, type CabinetPage, type PageState, type RawReply } from '../src/core/cabinet'
+import { ADS_PATH, CABINET_URL, FBO_PATH, FBS_PATH, LoginRequired, type CabinetPage, type PageState, type RawReply } from '../src/core/cabinet'
 import { listShops, resetDbForTests } from '../src/core/db'
 import { getDays, getOverview, getPostings, getShopOverview, getSkus } from '../src/core/queries'
 import { Refresher, dailyFirst } from '../src/core/refresh'
@@ -62,7 +62,6 @@ class FakeCabinet implements CabinetPage {
       const index = body.cursor ? Number(body.cursor) : 0
       return reply({ result: { postings: pages[index] ?? [], has_next: index + 1 < pages.length, cursor: String(index + 1) } })
     }
-    if (path === FBS_DETAIL_PATH) return reply({ result: { products: [{ customer_currency_code: 'RUB' }] } })
     if (path === ADS_PATH) return reply(this.ads[headers['x-o3-company-id']] ?? { objects: [], total: '0' })
     return { status: 404, head: 'not found' }
   }

@@ -60,7 +60,6 @@ async function seed() {
           order_day: day,
           cluster_from: 'Москва',
           cluster_to: i % 13 === 0 ? 'Беларусь' : 'Казань',
-          buyer_currency: '',
           sku: String(1000 + (i % 7)),
           offer_id: `ART-${(i % 7) + 1}`,
           qty,
