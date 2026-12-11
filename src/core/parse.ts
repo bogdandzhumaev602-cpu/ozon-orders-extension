@@ -173,6 +173,19 @@ function merge(lines: Line[]): Line[] {
 }
 
 /** Номера ВСЕХ отправлений страницы (и тех, у которых не осталось товаров): запись заменяет строки по этим номерам. */
+/** Ответ «финансовые данные отправлений» -> номер отправления -> [кластер отгрузки, кластер доставки]. */
+export function parsePostingClusters(result: unknown): Map<string, [from: string, to: string]> {
+  if (!Array.isArray(result)) throw new ParseError('Кабинет не отдал кластеры заказов FBS в ожидаемом виде: Ozon изменил ответ карточки отправления.')
+  const out = new Map<string, [string, string]>()
+  for (const item of result) {
+    if (!isObj(item)) continue
+    const number = str(item.posting_number).trim()
+    const to = str(item.cluster_to || '').trim()
+    if (number && to) out.set(number, [str(item.cluster_from || '').trim(), to])
+  }
+  return out
+}
+
 export function pagePostingNumbers(result: unknown): string[] {
   if (!isObj(result) || !Array.isArray(result.postings)) return []
   const out = new Set<string>()

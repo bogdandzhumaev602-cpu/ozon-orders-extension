@@ -2,12 +2,12 @@
 // (растёт «dataVersion» в chrome.storage.local), ход обновления и настройки. Кабинет экран не трогает никогда.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { DEFAULT_SETTINGS, SETTINGS_VERSION, normalizeSettings, type Settings } from '../core/settings'
-import { DATA_VERSION_KEY, IDLE_STATUS, SETTINGS_KEY, STATUS_KEY, type Command, type RefreshStatus } from '../core/status'
+import { CABINET_KEY, DATA_VERSION_KEY, IDLE_JOB, IDLE_STATUS, JOBS_KEY, SETTINGS_KEY, STATUS_KEY, jobKey, type CabinetInfo, type Command, type JobState, type RefreshStatus, type SyncWhat } from '../core/status'
 
 // ---------- общее хранилище chrome.storage.local ----------
 
-type Store = { status: RefreshStatus; settings: Settings; version: number; local: number }
-let snapshot: Store = { status: IDLE_STATUS, settings: DEFAULT_SETTINGS, version: 0, local: 0 }
+type Store = { status: RefreshStatus; settings: Settings; version: number; local: number; jobs: Record<string, JobState>; cabinet: CabinetInfo | null }
+let snapshot: Store = { status: IDLE_STATUS, settings: DEFAULT_SETTINGS, version: 0, local: 0, jobs: {}, cabinet: null }
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
@@ -17,11 +17,13 @@ function apply(values: Record<string, unknown>): void {
     ...(STATUS_KEY in values ? { status: { ...IDLE_STATUS, ...(values[STATUS_KEY] as RefreshStatus) } } : {}),
     ...(SETTINGS_KEY in values ? { settings: normalizeSettings(values[SETTINGS_KEY] as Partial<Settings>) } : {}),
     ...(DATA_VERSION_KEY in values ? { version: Number(values[DATA_VERSION_KEY] ?? 0) } : {}),
+    ...(JOBS_KEY in values ? { jobs: (values[JOBS_KEY] as Record<string, JobState> | undefined) ?? {} } : {}),
+    ...(CABINET_KEY in values ? { cabinet: (values[CABINET_KEY] as CabinetInfo | undefined) ?? null } : {}),
   }
   emit()
 }
 
-void chrome.storage.local.get([STATUS_KEY, SETTINGS_KEY, DATA_VERSION_KEY]).then(apply)
+void chrome.storage.local.get([STATUS_KEY, SETTINGS_KEY, DATA_VERSION_KEY, JOBS_KEY, CABINET_KEY]).then(apply)
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return
   apply(Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v.newValue])))
@@ -41,6 +43,25 @@ function useStore<T>(pick: (s: Store) => T): T {
 export function dataChanged(): void {
   snapshot = { ...snapshot, local: snapshot.local + 1 }
   emit()
+}
+
+/** Ход загрузки раздела (товары, финансы, поставки, список магазинов) для магазина. */
+export const useJob = (what: SyncWhat, companyId = ''): JobState => useStore((s) => s.jobs[jobKey(what, companyId)] ?? IDLE_JOB)
+/** Что известно о кабинете: какой магазин в нём открыт. */
+export const useCabinet = (): CabinetInfo | null => useStore((s) => s.cabinet)
+
+/**
+ * Раздел сам просит фоновую часть прочитать кабинет, когда данных нет или они устарели: один раз на ключ за время жизни
+ * страницы (ключ — магазин и что читать). Не вышло (кабинет закрыт, вход) — второй раз само не просит: на экране
+ * остаётся сообщение и кнопка «Обновить».
+ */
+const autoAsked = new Set<string>()
+export function useAutoSync(key: string, needed: boolean, run: () => void): void {
+  useEffect(() => {
+    if (!needed || autoAsked.has(key)) return
+    autoAsked.add(key)
+    run()
+  })
 }
 
 export const useStatus = (): RefreshStatus => useStore((s) => s.status)

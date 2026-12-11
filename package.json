@@ -1,9 +1,9 @@
 {
   "name": "ozon-orders-extension",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
-  "description": "Расширение браузера «Заказы и ДРР для Ozon»: заказы, расход на рекламу, ДРР и СПП по магазинам из кабинета продавца",
+  "description": "Расширение браузера «Ozon Хаб»: заказы и ДРР, финотчёт и расчёт поставки по данным кабинета продавца Ozon",
   "scripts": {
     "build": "tsc --noEmit && vite build && vite build -c vite.sw.config.ts && node scripts/package.mjs",
     "dev": "vite build --watch",

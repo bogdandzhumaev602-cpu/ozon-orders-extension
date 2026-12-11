@@ -38,6 +38,7 @@ function ExportCsv({ shopId, name, from, to }: { shopId: string; name: string; f
 }
 
 export function ShopView({
+  picker = true,
   shopId,
   onPick,
   tab,
@@ -46,6 +47,8 @@ export function ShopView({
   to,
   cancels,
 }: {
+  /** Показывать свой выбор магазина (в оболочке с общим переключателем магазина он не нужен). */
+  picker?: boolean
   shopId: string | null
   onPick: (id: string) => void
   tab: TabId
@@ -70,7 +73,7 @@ export function ShopView({
     <Stack gap="md">
       <Row gap="md" wrap justify="between">
         <Row gap="md" wrap>
-          <SearchSelect searchable aria-label="Магазин" sensitive="Магазин" value={id} options={usable.map((s) => ({ value: s.company_id, label: s.name }))} onChange={(v) => onPick(String(v))} />
+          {picker ? <SearchSelect searchable aria-label="Магазин" sensitive="Магазин" value={id} options={usable.map((s) => ({ value: s.company_id, label: s.name }))} onChange={(v) => onPick(String(v))} /> : null}
           <Tabs
             label="Разделы магазина"
             value={tab}
@@ -84,7 +87,7 @@ export function ShopView({
         </Row>
         <ExportCsv key={scope} shopId={id} name={current.name} from={from} to={to} />
       </Row>
-      {tab === 'days' ? <DaysTab shopId={id} from={chart.from} to={chart.to} cancels={cancels} /> : null}
+      {tab === 'days' ? <DaysTab shopId={id} from={chart.from} to={chart.to} period={{ from, to }} cancels={cancels} /> : null}
       {tab === 'skus' ? <SkusTab key={scope} shopId={id} from={from} to={to} cancels={cancels} /> : null}
       {tab === 'postings' ? <PostingsTab key={scope} shopId={id} from={from} to={to} /> : null}
     </Stack>

@@ -2,7 +2,10 @@
 // (записывает при обновлении) и страницы (читает). Перенос таблиц модуля MP Hub: магазины, отправления, расход, итоги.
 // Куки, токены и личные данные покупателей сюда не попадают никогда.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { ChargeRow } from './pnl'
+import type { ProductInfo } from './goods'
 import type { StoredPosting } from './summary'
+import type { OrderLine, StockItem, WarehouseItem } from './supplyHub'
 import type { RunRecord, ShopRecord } from './views'
 
 export const DB_NAME = 'orders-drr'
@@ -22,6 +25,57 @@ interface CatalogRecord {
   skus: string[]
 }
 
+/** Товар магазина из раздела «Товары» кабинета. */
+export interface ProductRecord extends ProductInfo {
+  company_id: string
+  updated_at: string
+}
+
+/** Себестоимость единицы товара: вводит пользователь, хранится отдельно от списка товаров (не стирается при его обновлении). */
+export interface CostRecord {
+  company_id: string
+  offer_id: string
+  cost_kop: number
+  updated_at: string
+}
+
+/** «Отчёт по начислениям» магазина за календарный месяц — строками, в порядке файла. */
+export interface FinMonthRecord {
+  company_id: string
+  /** «ГГГГ-ММ». */
+  month: string
+  loaded_at: string
+  /** По какой день месяца прочитано: конец месяца — месяц закрыт и больше не перечитывается сам. */
+  through: string
+  rows: ChargeRow[]
+  /** SKU -> [артикул, название]. */
+  items: Record<string, [string, string]>
+  /** Версия разбора, которой записан месяц (нет — первая): записанное старой версией перечитывается. */
+  v?: number
+}
+
+/** Данные расчёта поставки магазина: остатки по кластерам из «Управления остатками» и заказы за выбранный период.
+ *  Заказы лежат здесь, отдельно от раздела «Заказы»: расчёт поставки его данные не читает и не меняет. */
+export interface PlanRecord {
+  company_id: string
+  /** Когда прочитан отчёт «Управление остатками»; пусто — ещё не читался. */
+  loaded_at: string
+  /** Версия записи: 3 — отчёты Ozon, как в MP Hub. Прежние записи (ответы раздела по товарам) не читаются. */
+  v?: number
+  /** Лист «Товары» отчёта «Управление остатками». */
+  items: StockItem[]
+  /** Лист «Товар-склад»: остатки по кластерам и складам. */
+  wh: WarehouseItem[]
+  /** Заказы из отчёта «Заказы» за дни [from, to] (одинаковые строки сложены), когда прочитаны и что прочитать не удалось. */
+  orders?: { from: string; to: string; fbs: boolean; loaded_at: string; note?: string; lines: OrderLine[] }
+}
+
+interface PrefRecord {
+  company_id: string
+  name: string
+  value: unknown
+}
+
 interface Schema extends DBSchema {
   shops: { key: string; value: ShopRecord }
   postings: {
@@ -32,23 +86,39 @@ interface Schema extends DBSchema {
   spend: { key: [string, string]; value: SpendRecord }
   runs: { key: number; value: RunRecord; indexes: { by_company: string } }
   catalog: { key: [string, string]; value: CatalogRecord }
+  products: { key: [string, string]; value: ProductRecord }
+  costs: { key: [string, string]; value: CostRecord }
+  fin: { key: [string, string]; value: FinMonthRecord }
+  plan: { key: string; value: PlanRecord }
+  prefs: { key: [string, string]; value: PrefRecord }
 }
 
 export type Db = IDBPDatabase<Schema>
 
+const SHOP_STORES = ['postings', 'spend', 'catalog', 'products', 'costs', 'fin', 'prefs'] as const
+
 let opened: Promise<Db> | null = null
 
 export function db(): Promise<Db> {
-  opened ??= openDB<Schema>(DB_NAME, 1, {
-    upgrade(base) {
-      base.createObjectStore('shops', { keyPath: 'company_id' })
-      const postings = base.createObjectStore('postings', { keyPath: ['company_id', 'posting_number', 'sku', 'offer_id'] })
-      postings.createIndex('by_day', ['company_id', 'order_day'])
-      postings.createIndex('by_number', ['company_id', 'posting_number'])
-      base.createObjectStore('spend', { keyPath: ['company_id', 'day'] })
-      const runs = base.createObjectStore('runs', { keyPath: 'id', autoIncrement: true })
-      runs.createIndex('by_company', 'company_id')
-      base.createObjectStore('catalog', { keyPath: ['company_id', 'offer_id'] })
+  opened ??= openDB<Schema>(DB_NAME, 2, {
+    upgrade(base, oldVersion) {
+      if (oldVersion < 1) {
+        base.createObjectStore('shops', { keyPath: 'company_id' })
+        const postings = base.createObjectStore('postings', { keyPath: ['company_id', 'posting_number', 'sku', 'offer_id'] })
+        postings.createIndex('by_day', ['company_id', 'order_day'])
+        postings.createIndex('by_number', ['company_id', 'posting_number'])
+        base.createObjectStore('spend', { keyPath: ['company_id', 'day'] })
+        const runs = base.createObjectStore('runs', { keyPath: 'id', autoIncrement: true })
+        runs.createIndex('by_company', 'company_id')
+        base.createObjectStore('catalog', { keyPath: ['company_id', 'offer_id'] })
+      }
+      if (oldVersion < 2) {
+        base.createObjectStore('products', { keyPath: ['company_id', 'offer_id'] })
+        base.createObjectStore('costs', { keyPath: ['company_id', 'offer_id'] })
+        base.createObjectStore('fin', { keyPath: ['company_id', 'month'] })
+        base.createObjectStore('plan', { keyPath: 'company_id' })
+        base.createObjectStore('prefs', { keyPath: ['company_id', 'name'] })
+      }
     },
   })
   return opened
@@ -105,13 +175,11 @@ export async function reorderShops(ids: string[]): Promise<void> {
 /** Удалить магазин вместе со всеми его данными (отправления, расход, итоги, справочник). */
 export async function deleteShop(companyId: string): Promise<void> {
   const base = await db()
-  const tx = base.transaction(['shops', 'postings', 'spend', 'runs', 'catalog'], 'readwrite')
-  const range = <T extends string>(...parts: T[]) => IDBKeyRange.bound([companyId, ...parts], [companyId, ...parts, []])
-  await tx.objectStore('postings').delete(range())
-  await tx.objectStore('spend').delete(range())
-  await tx.objectStore('catalog').delete(range())
+  const tx = base.transaction(['shops', 'runs', 'plan', ...SHOP_STORES], 'readwrite')
+  for (const name of SHOP_STORES) await tx.objectStore(name).delete(shopRange(companyId))
   const runs = tx.objectStore('runs').index('by_company')
   for (let cursor = await runs.openCursor(companyId); cursor; cursor = await cursor.continue()) await cursor.delete()
+  await tx.objectStore('plan').delete(companyId)
   await tx.objectStore('shops').delete(companyId)
   await tx.done
 }
@@ -119,9 +187,84 @@ export async function deleteShop(companyId: string): Promise<void> {
 /** Удалить все данные расширения. */
 export async function clearAll(): Promise<void> {
   const base = await db()
-  const tx = base.transaction(['shops', 'postings', 'spend', 'runs', 'catalog'], 'readwrite')
-  await Promise.all([tx.objectStore('shops').clear(), tx.objectStore('postings').clear(), tx.objectStore('spend').clear(), tx.objectStore('runs').clear(), tx.objectStore('catalog').clear()])
+  const names = ['shops', 'runs', 'plan', ...SHOP_STORES] as const
+  const tx = base.transaction(names, 'readwrite')
+  await Promise.all(names.map((name) => tx.objectStore(name).clear()))
   await tx.done
+}
+
+/** Все записи магазина в хранилище с ключом [магазин, …]. */
+const shopRange = (companyId: string) => IDBKeyRange.bound([companyId], [companyId, []])
+
+// ---------- товары и себестоимость ----------
+
+/** Список товаров магазина заменяется целиком (товар, которого больше нет в кабинете, уходит). Себестоимость не трогается. */
+export async function putProducts(companyId: string, products: ProductInfo[]): Promise<void> {
+  const tx = (await db()).transaction('products', 'readwrite')
+  await tx.store.delete(shopRange(companyId))
+  const updated = nowIso()
+  for (const p of products) await tx.store.put({ ...p, company_id: companyId, updated_at: updated })
+  await tx.done
+}
+
+export async function listProducts(companyId: string): Promise<ProductRecord[]> {
+  return (await db()).getAll('products', shopRange(companyId))
+}
+
+/** Себестоимость по артикулам магазина, копейки. */
+export async function costMap(companyId: string): Promise<Map<string, number>> {
+  const items = await (await db()).getAll('costs', shopRange(companyId))
+  return new Map(items.map((c) => [c.offer_id, c.cost_kop]))
+}
+
+/** Записать себестоимость по артикулам; null — убрать. */
+export async function putCosts(companyId: string, entries: { offer_id: string; cost_kop: number | null }[]): Promise<void> {
+  const tx = (await db()).transaction('costs', 'readwrite')
+  const updated = nowIso()
+  for (const e of entries) {
+    if (e.cost_kop === null) await tx.store.delete([companyId, e.offer_id])
+    else await tx.store.put({ company_id: companyId, offer_id: e.offer_id, cost_kop: e.cost_kop, updated_at: updated })
+  }
+  await tx.done
+}
+
+// ---------- финансы ----------
+
+export async function putFinMonth(record: FinMonthRecord): Promise<void> {
+  await (await db()).put('fin', record)
+}
+
+export async function finMonths(companyId: string, months: string[]): Promise<FinMonthRecord[]> {
+  const base = await db()
+  const found = await Promise.all(months.map((m) => base.get('fin', [companyId, m])))
+  return found.filter((r): r is FinMonthRecord => Boolean(r))
+}
+
+/** Все товары, встречавшиеся в загруженных начислениях магазина: SKU -> [артикул, название]. */
+export async function finItems(companyId: string): Promise<Record<string, [string, string]>> {
+  const months = await (await db()).getAll('fin', shopRange(companyId))
+  return Object.assign({}, ...months.map((m) => m.items)) as Record<string, [string, string]>
+}
+
+// ---------- поставки ----------
+
+export async function putPlan(record: PlanRecord): Promise<void> {
+  await (await db()).put('plan', record)
+}
+
+export async function getPlan(companyId: string): Promise<PlanRecord | null> {
+  return (await (await db()).get('plan', companyId)) ?? null
+}
+
+// ---------- настройки магазина (налог, кластеры поставки) ----------
+
+export async function getPref<T>(companyId: string, name: string, fallback: T): Promise<T> {
+  const found = await (await db()).get('prefs', [companyId, name])
+  return found ? (found.value as T) : fallback
+}
+
+export async function setPref(companyId: string, name: string, value: unknown): Promise<void> {
+  await (await db()).put('prefs', { company_id: companyId, name, value })
 }
 
 // ---------- отправления ----------

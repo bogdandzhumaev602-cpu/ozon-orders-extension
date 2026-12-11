@@ -160,11 +160,12 @@ export class Refresher {
     return { id: shop.company_id, name, rows: rowsTotal, pages, schemes }
   }
 
-  /** Обновление магазина, открытого сейчас во вкладке кабинета. LoginRequired и Cancelled уходят наверх. */
-  async run(): Promise<RefreshResult> {
+  /** Обновление магазина: заданного (target) или открытого сейчас во вкладке кабинета. Заказы и расход другого магазина
+   * того же входа читаются по его id — в кабинете ничего не переключается. LoginRequired и Cancelled уходят наверх. */
+  async run(target?: { id: string; name: string }): Promise<RefreshResult> {
     this.deps.progress({ fraction: 0, text: 'Проверяю кабинет Ozon…' })
     await this.client.checkPage()
-    const company = await this.client.currentCompany()
+    const company = target ?? (await this.client.currentCompany())
     this.deps.onCompany?.(company)
     const shop = await store.ensureShop(company)
     const done = await this.refreshShop(shop, [0, 1])

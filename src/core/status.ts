@@ -6,6 +6,10 @@ export const STATUS_KEY = 'status'
 export const SETTINGS_KEY = 'settings'
 /** Растёт после каждой записи в базу: окно и страница «Подробнее» перечитывают данные. */
 export const DATA_VERSION_KEY = 'dataVersion'
+/** Ход загрузки разделов (товары, финансы, поставки, список магазинов): ключ «раздел:магазин». */
+export const JOBS_KEY = 'jobs'
+/** Что известно о кабинете: какой магазин в нём открыт и когда это проверялось. */
+export const CABINET_KEY = 'cabinet'
 
 export interface RefreshStatus {
   running: boolean
@@ -23,4 +27,33 @@ export interface RefreshStatus {
 
 export const IDLE_STATUS: RefreshStatus = { running: false, companyId: '', startedAt: null, finishedAt: null, fraction: 0, text: '', outcome: '', error: '', result: null }
 
-export type Command = { type: 'refresh'; tabId: number; companyId: string; name: string } | { type: 'cancel' }
+export type SyncWhat = 'shops' | 'goods' | 'finance' | 'supply'
+
+/** Состояние одной загрузки раздела. */
+export interface JobState {
+  running: boolean
+  text: string
+  /** ok — загружено; login — нужен вход; no-cabinet — кабинет не открыт ни в одной вкладке; error — ошибка. */
+  outcome: 'ok' | 'login' | 'no-cabinet' | 'error' | ''
+  error: string
+  finishedAt: string | null
+}
+
+export const IDLE_JOB: JobState = { running: false, text: '', outcome: '', error: '', finishedAt: null }
+export const jobKey = (what: SyncWhat, companyId = ''): string => `${what}:${companyId}`
+
+export interface CabinetInfo {
+  /** Магазин, открытый в кабинете. */
+  current: string | null
+  checkedAt: string
+}
+
+export type Command =
+  /** Заказы и расход магазина. tabId не задан — фоновая часть сама найдёт вкладку кабинета. */
+  | { type: 'refresh'; tabId?: number; companyId: string; name: string }
+  | { type: 'cancel' }
+  | { type: 'sync'; what: 'shops' }
+  | { type: 'sync'; what: 'goods'; companyId: string }
+  | { type: 'sync'; what: 'finance'; companyId: string; months: string[] }
+  /** Расчёт поставки: заказы за дни [from, to] (с FBS, если fbs) и остатки по кластерам. force — читать, даже если свежее. */
+  | { type: 'sync'; what: 'supply'; companyId: string; from: string; to: string; fbs: boolean; force?: boolean }

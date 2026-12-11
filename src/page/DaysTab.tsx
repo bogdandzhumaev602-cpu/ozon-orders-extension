@@ -1,4 +1,4 @@
-// «Подробнее» о магазине (перенос ui/DaysTab.tsx из MP Hub) — период графиками (за один день — 7 дней, кончающихся им): пять итогов (с изменением к прошлому такому же периоду), большой график выручки
+// «Подробнее» о магазине (перенос ui/DaysTab.tsx из MP Hub) — период графиками (за один день — 7 дней, кончающихся им): пять итогов ВЫБРАННОГО периода (за один день — этого дня, а не недели графика; с изменением к прошлому такому же периоду), большой график выручки
 // по предельной цене и по графику на ДРР, расход, штуки и выручку по цене реализации. Наведение на любой день любого графика
 // показывает все цифры этого дня; последний день (день сбора) выделен, его цифры — на время сбора. Внизу таблица по дням. Всё — один запрос /days.
 import { getDays } from '../core/queries'
@@ -79,10 +79,17 @@ function Chart({ metric, days, last, until, height }: { metric: Metric; days: Da
   return <BarChart data={data} height={height} formatValue={metric.format} />
 }
 
-export function DaysTab({ shopId, from, to, cancels }: { shopId: string; from: string; to: string; cancels: Cancels }) {
+/** from–to — дни на графиках и в таблице; period — выбранный период, по нему считаются карточки наверху (нет — тот же, что на графиках). */
+export function DaysTab({ shopId, from, to, cancels, period }: { shopId: string; from: string; to: string; cancels: Cancels; period?: { from: string; to: string } }) {
   const query = useQuery(`days|${shopId}|${from}|${to}`, () => getDays(shopId, from, to))
   const rows = query.data?.rows
-  const totals = useMemo(() => (rows ? view(sum(rows), cancels) : null), [rows, cancels])
+  const own = period ?? { from, to }
+  const same = own.from === from && own.to === to
+  const picked = useQuery(`days|${shopId}|${own.from}|${own.to}`, () => getDays(shopId, own.from, own.to), !same)
+  const cards = same ? query.data : picked.data
+  const cardRows = cards?.rows
+  const totals = useMemo(() => (cardRows ? view(sum(cardRows), cancels) : null), [cardRows, cancels])
+  const weekTotals = useMemo(() => (rows ? view(sum(rows), cancels) : null), [rows, cancels])
   const days = useMemo<Day[]>(
     () =>
       (rows ?? []).map((r) => {
@@ -104,25 +111,28 @@ export function DaysTab({ shopId, from, to, cancels }: { shopId: string; from: s
     [],
   )
 
-  if (query.isLoading) return <Loading text="Считаем период…" />
-  if (query.error || !query.data || !rows || !totals) return <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
+  if (query.isLoading || (!same && picked.isLoading)) return <Loading text="Считаем период…" />
+  if (query.error || !query.data || !rows || !weekTotals) return <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
+  if (!cards || !totals) return <ErrorNote error={picked.error} onRetry={() => void picked.refetch()} />
   const data = query.data
   const until = data.previous.until
-  const drrTotal = drrFraction(data.spend, totals.limit)
-  const compared = limitComparison(totals.limit, data.prev, cancels, data.compare, data.previous)
-  const footer = { day: 'Итого', qty: pieces(totals.qty), limit: money(totals.limit), sold: money(totals.sold), spend: moneyKop(data.spend.kop), drr: formatDrr(drrTotal) }
+  // карточки — выбранный период; итог под таблицей — дни, которые в таблице
+  const drrTotal = drrFraction(cards.spend, totals.limit)
+  const compared = limitComparison(totals.limit, cards.prev, cancels, cards.compare, cards.previous)
+  const footer = { day: 'Итого', qty: pieces(weekTotals.qty), limit: money(weekTotals.limit), sold: money(weekTotals.sold), spend: moneyKop(data.spend.kop), drr: formatDrr(drrFraction(data.spend, weekTotals.limit)) }
+  const oneDay = own.from === own.to
   return (
     <Stack gap="lg">
       <Grid columns="auto" min="sm" gap="sm">
         <StatCard label="По предельной цене" value={money(totals.limit)} delta={compared.delta} deltaTone={compared.tone} hint={compared.hint} highlighted />
         <StatCard label="По цене реализации" value={money(totals.sold)} />
         <StatCard label="Заказано, шт" value={pieces(totals.qty)} hint={`отмен: ${pieces(totals.cancelledQty)} шт`} />
-        <StatCard label="Расход на рекламу" value={moneyKop(data.spend.kop)} hint={sourceLabel(data.spend) || undefined} />
-        <StatCard label="ДРР" value={formatDrr(drrTotal)} hint={drrHint(data.spend)} />
+        <StatCard label="Расход на рекламу" value={moneyKop(cards.spend.kop)} hint={sourceLabel(cards.spend) || undefined} />
+        <StatCard label="ДРР" value={formatDrr(drrTotal)} hint={drrHint(cards.spend)} />
       </Grid>
       <Card>
         <Stack gap="sm">
-          <CardHeader title={LIMIT.title} subtitle="Наведите на день — покажутся все цифры этого дня" />
+          <CardHeader title={LIMIT.title} subtitle={same ? 'Наведите на день — покажутся все цифры этого дня' : `${oneDay ? 'Выбранный день выделен, рядом — 6 дней до него' : 'Дни периода'}. Наведите на день — покажутся все его цифры`} />
           <Chart metric={LIMIT} days={days} last={to} until={until} height={260} />
         </Stack>
       </Card>

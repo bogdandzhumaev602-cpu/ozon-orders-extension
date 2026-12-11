@@ -1,15 +1,19 @@
-// Состояние экрана (перенос ui/state.ts из MP Hub): вид, период, отмены, магазин, вкладка — переживает перезагрузку вкладки:
-// оно хранится в браузере (localStorage). Недоступное хранилище (приватное окно) не мешает: состояние просто не запомнится.
+// Состояние экрана (перенос ui/state.ts из MP Hub): раздел, вид, период, отмены, магазин, вкладка — переживает перезагрузку
+// вкладки: оно хранится в браузере (localStorage). Недоступное хранилище (приватное окно) не мешает: состояние просто не запомнится.
 import { useCallback, useState } from 'react'
 import type { Cancels } from './calc'
 import { shiftDay } from './calc'
 
-export type ViewId = 'all' | 'shop' | 'shops' | 'settings'
+/** Раздел расширения — названия как в кабинете Ozon. */
+export type SectionId = 'orders' | 'finance' | 'supply' | 'settings'
+/** Заказы: один магазин или все магазины рядом. */
+export type ViewId = 'all' | 'shop'
 export type TabId = 'days' | 'skus' | 'postings'
 /** Период: снимок последнего сбора, вчера, 7 дней, один выбранный день, свой отрезок «с … по». */
 export type PeriodId = 'now' | 'yesterday' | 'week' | 'day' | 'range'
 
 export interface ScreenState {
+  section: SectionId
   view: ViewId
   period: PeriodId
   /** Выбранный день (period = 'day') и свой отрезок (period = 'range'), ГГГГ-ММ-ДД. */
@@ -21,18 +25,20 @@ export interface ScreenState {
   tab: TabId
 }
 
-const KEY = 'orders_drr.screen'
+const KEY = 'ozon_hub.screen'
 
-const DEFAULTS: ScreenState = { view: 'all', period: 'now', day: '', from: '', to: '', cancels: 'with', shopId: null, tab: 'days' }
+const DEFAULTS: ScreenState = { section: 'orders', view: 'shop', period: 'now', day: '', from: '', to: '', cancels: 'with', shopId: null, tab: 'days' }
 
 const PERIODS: PeriodId[] = ['now', 'yesterday', 'week', 'day', 'range']
-const VIEWS: ViewId[] = ['all', 'shop', 'shops', 'settings']
+const VIEWS: ViewId[] = ['all', 'shop']
+export const SECTION_IDS: SectionId[] = ['orders', 'finance', 'supply', 'settings']
 const TABS: TabId[] = ['days', 'skus', 'postings']
 
 function load(): ScreenState {
   try {
     const raw = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as Partial<ScreenState>
     return {
+      section: SECTION_IDS.includes(raw.section as SectionId) ? (raw.section as SectionId) : DEFAULTS.section,
       view: VIEWS.includes(raw.view as ViewId) ? (raw.view as ViewId) : DEFAULTS.view,
       period: PERIODS.includes(raw.period as PeriodId) ? (raw.period as PeriodId) : DEFAULTS.period,
       day: typeof raw.day === 'string' ? raw.day : '',
@@ -61,6 +67,30 @@ export function useScreenState(): [ScreenState, (patch: Partial<ScreenState>) =>
     })
   }, [])
   return [state, update]
+}
+
+/** Запомненный выбор раздела (период финансов, вкладка поставок): по ключу в localStorage. */
+export function useStored<T>(key: string, fallback: T, check: (raw: unknown) => T | null): [T, (value: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const raw: unknown = JSON.parse(window.localStorage.getItem(key) ?? 'null')
+      return check(raw) ?? fallback
+    } catch {
+      return fallback
+    }
+  })
+  const update = useCallback(
+    (next: T) => {
+      setValue(next)
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next))
+      } catch {
+        // не запомнилось — не страшно
+      }
+    },
+    [key],
+  )
+  return [value, update]
 }
 
 /** 7 дней, последний из них — day. */

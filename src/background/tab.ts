@@ -1,7 +1,7 @@
 // Открытая пользователем вкладка кабинета seller.ozon.ru: запросы выполняются внутри её страницы (fetch самого кабинета,
 // с его куками). Расширение вкладки не открывает и не закрывает, куки и токены не видит.
-import { CABINET_ORIGIN, CabinetError, LoginRequired, checkPageState, type CabinetPage, type PageState, type RawReply } from '../core/cabinet'
-import { postFromPage, readCurrentCompany, readState } from '../core/pagefns'
+import { CABINET_ORIGIN, CabinetError, LoginRequired, checkPageState, type BytesReply, type CabinetPage, type PageState, type RawReply } from '../core/cabinet'
+import { getBytesFromPage, postFromPage, readCompanies, readCurrentCompany, readState } from '../core/pagefns'
 
 const ERROR_MAX = 160
 
@@ -45,6 +45,19 @@ export class CabinetTab implements CabinetPage {
 
   async currentCompany(): Promise<{ id: string; name: string } | null> {
     return (await this.inPage('открытый магазин', readCurrentCompany, [])) ?? null
+  }
+
+  async companies(): Promise<{ current: string | null; companies: { id: string; name: string }[] } | null> {
+    return (await this.inPage('список магазинов', readCompanies, [])) ?? null
+  }
+
+  async getBytes(path: string, headers: Record<string, string>, credentials: 'include' | 'omit' = 'include'): Promise<BytesReply> {
+    const raw = await this.inPage('отчёт кабинета', getBytesFromPage, [path, headers, credentials])
+    try {
+      return JSON.parse(String(raw)) as BytesReply
+    } catch {
+      throw new CabinetError('Кабинет Ozon ответил не так, как ждали: Ozon изменил раздел «Экономика магазина».')
+    }
   }
 
   async post(path: string, body: unknown, headers: Record<string, string>): Promise<RawReply> {

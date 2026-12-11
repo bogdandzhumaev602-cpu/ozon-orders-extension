@@ -6,6 +6,7 @@ export { BarChart, BarList, LineChart, ProgressBar, Ring, Sparkline, useElementW
 export { DataTable, EditToolbar, type Column, type ColumnWidth, type DataTableProps, type EditToolbarProps, type RowKey, type SortDir, type SortState } from './DataTable'
 export { Banner, EmptyState, ErrorNote, Loading, Skeleton, Spinner } from './feedback'
 export { DateTime, Duration, FileSize, Money, NumberValue, Percent } from './Formatted'
+export { PeriodPicker, type PeriodPickerProps } from './PeriodPicker'
 export { Checkbox, ChoiceTiles, DateRange, Field, Form, FormActions, FormGrid, Input, MultiSelect, ProblemList, SearchInput, SecretInput, Select, Switch, Textarea, type ChoiceOption, type DateRangeProps, type FieldWidth, type FormActionsProps, type SecretInputProps, type SelectOption } from './forms'
 export { ICON_NAMES, Icon, isIconName, type IconName, type IconSize } from './Icon'
 export { HelpTip, type HelpTipProps } from './HelpTip'

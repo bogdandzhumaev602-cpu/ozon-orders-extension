@@ -109,7 +109,7 @@ export function Popup() {
             Открыть кабинет
           </button>
           <button type="button" className="link link--muted" onClick={() => openPage()}>
-            Все магазины
+            Открыть Хаб
           </button>
         </div>
       </div>
@@ -177,11 +177,14 @@ export function Popup() {
       )}
 
       <div className="foot">
-        <button type="button" className="link" disabled={!card?.refreshed} onClick={() => openPage(`#shop=${encodeURIComponent(found.company.id)}`)}>
+        <button type="button" className="link" disabled={!card?.refreshed} onClick={() => openPage(`#section=orders&shop=${encodeURIComponent(found.company.id)}`)}>
           Подробнее
         </button>
-        <button type="button" className="link link--muted" onClick={() => openPage()}>
-          Все магазины
+        <button type="button" className="link link--muted" onClick={() => openPage(`#section=finance&shop=${encodeURIComponent(found.company.id)}`)}>
+          Финотчёт
+        </button>
+        <button type="button" className="link link--muted" onClick={() => openPage(`#section=supply&shop=${encodeURIComponent(found.company.id)}`)}>
+          Расчёт поставки
         </button>
       </div>
     </div>

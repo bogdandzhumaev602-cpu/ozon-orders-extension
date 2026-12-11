@@ -115,7 +115,8 @@ export function CardFooter({ children }: { children?: ReactNode }) {
 }
 
 export interface StatCardProps {
-  label: string
+  /** Подпись сверху; без неё карточка со строками (lines) ставит их по центру по высоте. */
+  label?: string
   value: ReactNode
   /** Изменение: «+12 %» или «нужен вход: 2». */
   delta?: ReactNode
@@ -134,20 +135,39 @@ export interface StatCardProps {
   aside?: ReactNode
   /** Число — деньги или другое чувствительное значение: в режиме презентации размывается. */
   sensitive?: boolean
+  /** Несколько показателей в одной карточке: строки «подпись — число — доля» вместо одного крупного числа. */
+  lines?: { label: string; value: ReactNode; note?: ReactNode; tone?: 'warning' | 'negative' }[]
 }
 
 /** Карточка-показатель: подпись мелко, число крупно, изменение цветом. */
-export function StatCard({ label, value, delta, deltaTone = 'neutral', hint, highlighted, negative, to, aside, sensitive }: StatCardProps) {
+export function StatCard({ label, value, delta, deltaTone = 'neutral', hint, highlighted, negative, to, aside, sensitive, lines }: StatCardProps) {
   const [presenting] = usePresentation()
+  const centered = Boolean(lines && !label && !delta && !hint)
   const body = (
     <>
-      <span className="ui-stat__label">{label}</span>
-      <div className="ui-stat__main">
-        <span className="ui-stat__value" data-negative={negative || undefined} data-masked={sensitive && presenting ? true : undefined}>
-          {value}
-        </span>
-        {aside ? <span className="ui-stat__aside">{aside}</span> : null}
-      </div>
+      {label ? <span className="ui-stat__label">{label}</span> : null}
+      {lines ? (
+        <div className="ui-stat__lines">
+          {lines.map((line) => (
+            <div className="ui-stat__line" key={line.label} data-tone={line.tone}>
+              <span className="ui-stat__line-label">{line.label}</span>
+              <span className="ui-stat__line-right">
+                <span className="ui-stat__line-value" data-masked={sensitive && presenting ? true : undefined}>
+                  {line.value}
+                </span>
+                {line.note ? <span className="ui-stat__line-note">{line.note}</span> : null}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="ui-stat__main">
+          <span className="ui-stat__value" data-negative={negative || undefined} data-masked={sensitive && presenting ? true : undefined}>
+            {value}
+          </span>
+          {aside ? <span className="ui-stat__aside">{aside}</span> : null}
+        </div>
+      )}
       {delta || hint ? (
         <div className="ui-stat__bottom">
           {delta ? (
@@ -162,13 +182,13 @@ export function StatCard({ label, value, delta, deltaTone = 'neutral', hint, hig
   )
   if (to) {
     return (
-      <Link className="ui-card ui-stat" data-tone={highlighted ? 'accent' : 'default'} data-padding="md" data-interactive to={to}>
+      <Link className="ui-card ui-stat" data-tone={highlighted ? 'accent' : 'default'} data-padding="md" data-centered={centered || undefined} data-interactive to={to}>
         {body}
       </Link>
     )
   }
   return (
-    <div className="ui-card ui-stat" data-tone={highlighted ? 'accent' : 'default'} data-padding="md">
+    <div className="ui-card ui-stat" data-tone={highlighted ? 'accent' : 'default'} data-padding="md" data-centered={centered || undefined}>
       {body}
     </div>
   )

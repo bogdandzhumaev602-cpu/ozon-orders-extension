@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Заказы и ДРР для Ozon",
-  "short_name": "Заказы и ДРР",
+  "name": "Ozon Хаб",
+  "short_name": "Ozon Хаб",
   "version": "0.1.0",
-  "description": "Заказы, расход на рекламу, ДРР и СПП магазина, открытого в кабинете Ozon, — по нажатию на значок. Только чтение.",
+  "description": "Заказы и ДРР, финотчёт и расчёт поставки по данным кабинета Ozon. Только чтение.",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -18,7 +18,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Заказы и ДРР",
+    "default_title": "Ozon Хаб",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",
