@@ -256,6 +256,8 @@ body:has(.ui-selection-bar) .ui-toasts {
 }
 .ui-table__sort .ui-icon {
   flex: none;
+  max-width: 0;
+  margin-inline-start: calc(-1 * var(--space-1));
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease);
 }
@@ -265,6 +267,8 @@ body:has(.ui-selection-bar) .ui-toasts {
 }
 .ui-table__sort:hover .ui-icon,
 .ui-table__sort[data-active] .ui-icon {
+  max-width: none;
+  margin-inline-start: 0;
   opacity: 1;
 }
 .ui-table__row {
@@ -298,11 +302,9 @@ body:has(.ui-selection-bar) .ui-toasts {
 }
 /* Приглушённая строка (как неактивные строки в обычных таблицах): содержимое ячеек бледнее, фон ячеек не трогаем —
    закреплённые колонки закрашены и не должны пропускать прокручиваемое. */
+/* приглушённая строка — тоном текста, без прозрачности: читается в обеих темах (контраст не ниже 4,5:1) */
 .ui-table__row[data-tone='muted'] .ui-table__cell {
-  color: var(--color-text-faint);
-}
-.ui-table__row[data-tone='muted'] .ui-table__cell > * {
-  opacity: var(--table-row-muted-opacity);
+  color: var(--color-text-muted);
 }
 .ui-table__cell {
   min-width: 0;

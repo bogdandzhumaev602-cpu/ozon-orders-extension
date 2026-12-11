@@ -101,8 +101,10 @@ export function limitComparison(
 }
 
 export const money = (value: number): string => formatMoney(value)
-export const moneyKop = (kop: number | null): string => (kop === null ? '—' : formatMoney(rub(kop), 0))
-export const moneyKop2 = (kop: number | null): string => (kop === null ? '—' : formatMoney(rub(kop), 2))
+/** Сумма, которая при округлении даёт ноль (в том числе −0 и −0,4 ₽), пишется «0 ₽», без минуса. */
+const noMinusZero = (rubles: number, digits: number): number => (Math.abs(rubles) < 0.5 / 10 ** digits ? 0 : rubles)
+export const moneyKop = (kop: number | null): string => (kop === null ? '—' : formatMoney(noMinusZero(rub(kop), 0), 0))
+export const moneyKop2 = (kop: number | null): string => (kop === null ? '—' : formatMoney(noMinusZero(rub(kop), 2), 2))
 export const pieces = (value: number): string => formatNumber(value)
 
 export function sourceLabel(spend: SpendInfo): string {

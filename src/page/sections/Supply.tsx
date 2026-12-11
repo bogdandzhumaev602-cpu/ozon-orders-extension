@@ -85,7 +85,7 @@ function ClustersDialog({ clusters, onClose, onSave }: { clusters: ClusterInfo[]
         </Row>
       }
     >
-      <DataTable label="Кластеры" columns={columns} rows={rows} rowKey={(r) => r.name} />
+      <DataTable label="Кластеры" columns={columns} rows={rows} rowKey={(r) => r.name} pageSize={rows.length} />
     </Modal>
   )
 }
@@ -109,7 +109,7 @@ function GoodsTable({ result, horizon }: { result: SupplyResult; horizon: number
       { key: 'name', header: 'Название', truncate: true, sensitive: true, width: 'text', render: (r) => r.name, sort: (r) => r.name },
       { key: 'stock', header: 'Остаток FBO', width: 'xs', numeric: true, align: 'end', render: (r) => pieces(r.stock), sort: (r) => r.stock },
       { key: 'transit', header: 'Едет', width: 'narrow', numeric: true, align: 'end', render: (r) => (r.transit ? pieces(r.transit) : '—'), sort: (r) => r.transit },
-      { key: 'sold', header: `Заказано за ${result.days} дн`, width: 'xs', numeric: true, align: 'end', render: (r) => pieces(r.sold), sort: (r) => r.sold },
+      { key: 'sold', header: `Заказано за ${result.days} дн`, width: 'price', numeric: true, align: 'end', render: (r) => pieces(r.sold), sort: (r) => r.sold },
       { key: 'perDay', header: 'В день', width: 'narrow', numeric: true, align: 'end', render: (r) => (r.perDay ? perDay(r.perDay) : '—'), sort: (r) => r.perDay },
       {
         key: 'cover',
@@ -263,7 +263,7 @@ export function SupplySection({ shop }: { shop: ShopInfo }) {
 
   return (
     <Stack gap="md">
-      <Row gap="md" wrap align="end">
+      <Row gap="md" wrap align="start">
         <Field label="Заказы считать за">
           {/* только период датами; пока даты не выбраны — показаны последние дни по сегодня */}
           <PeriodPicker label="Заказы считать за" from={window.from} to={window.to} max={today} onChange={(range) => range.from && range.to && change({ windowMode: 'range', windowFrom: range.from, windowTo: range.to })} />
@@ -271,7 +271,7 @@ export function SupplySection({ shop }: { shop: ShopInfo }) {
         <NumberSetting label="Горизонт планирования" value={form.horizon} suffix="дн" onCommit={(horizon) => change({ horizon })} />
         <NumberSetting label="Коэффициент роста" value={form.growth} suffix="×" onCommit={(growth) => change({ growth })} />
         <Field label="Товар в заявках на поставку" hint="Вычитать ли его из поставки как уже едущий">
-          <Select<RequestsMode> value={form.requests} options={REQUEST_OPTIONS} onChange={(requests) => change({ requests })} width="sm" />
+          <Select<RequestsMode> value={form.requests} options={REQUEST_OPTIONS} onChange={(requests) => change({ requests })} width="md" />
         </Field>
         <Field label="Кластеры">
           <Button icon="settings" onClick={() => setClustersOpen(true)}>

@@ -14,7 +14,7 @@
   --color-border: #ebe6da;
   --color-border-strong: #d9d2c2; /* разделители и рамки карточек */
   --color-control-border: #8f8b80; /* граница галочки и выключенного переключателя: не бледнее 3:1 к фону */
-  --color-field-border: #ddd6c6; /* мягкая рамка полей ввода: поле читается по заливке (--color-surface-2), а не по рамке */
+  --color-field-border: #b3aa96; /* мягкая рамка полей ввода: поле читается по заливке (--color-surface-2), а не по рамке */
 
   /* ---- Цвета: текст (все не бледнее 4,5:1 на любой поверхности) ---- */
   --color-text: #1b1a16;
@@ -66,8 +66,8 @@
   --color-skeleton-shine: #f6f2e9;
 
   /* ---- Цвета: графики и цветные кружки категорий ---- */
-  --color-chart-bar: #e3dccb;
-  --color-chart-bar-hover: #cfc6b0;
+  --color-chart-bar: #cfc6b0;
+  --color-chart-bar-hover: #bdb39b;
   --color-chart-line: #17150f;
   --color-chart-plan: #b8b1a0;
   --color-chart-1: #f6c945;

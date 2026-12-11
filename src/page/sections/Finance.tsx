@@ -181,14 +181,15 @@ function Summary({ data }: { data: FinanceData }) {
   const rows = useMemo(() => summaryRows(data), [data])
   const columns = useMemo<Column<SummaryRow>[]>(
     () => [
-      { key: 'title', header: 'Статья', render: (r) => <Text weight={r.strong ? 'bold' : undefined}>{r.title}</Text> },
-      { key: 'note', header: '', render: (r) => (r.note ? <Text variant="small" tone="muted">{r.note}</Text> : null) },
-      { key: 'kop', header: 'Сумма', numeric: true, align: 'end', sensitive: true, render: (r) => <Text weight={r.strong ? 'bold' : undefined} tone={r.kop < 0 && r.strong ? 'negative' : undefined} tabular nowrap>{moneyKop(r.kop)}</Text> },
-      { key: 'share', header: data.pnl.totals.limit_revenue ? '% от предельной' : '% от нетто', numeric: true, align: 'end', render: (r) => (r.pct !== undefined ? (r.pct === null ? '' : pct(r.pct)) : pct(share(r.kop, base))) },
+      { key: 'title', header: 'Статья', width: 'wide', render: (r) => <Text weight={r.strong ? 'bold' : undefined}>{r.title}</Text> },
+      { key: 'note', header: '', width: 'lg', render: (r) => (r.note ? <Text variant="small" tone="muted">{r.note}</Text> : null) },
+      { key: 'kop', header: 'Сумма', width: 'price', numeric: true, align: 'end', sensitive: true, render: (r) => <Text weight={r.strong ? 'bold' : undefined} tone={r.kop < 0 && r.strong ? 'negative' : undefined} tabular nowrap>{moneyKop(r.kop)}</Text> },
+      { key: 'share', header: data.pnl.totals.limit_revenue ? '% от предельной' : '% от нетто', width: 'price', numeric: true, align: 'end', render: (r) => (r.pct !== undefined ? (r.pct === null ? '' : pct(r.pct)) : pct(share(r.kop, base))) },
     ],
     [base, data.pnl.totals.limit_revenue],
   )
   return (
+    <div style={{ maxWidth: '64rem' }}>
     <DataTable
       label="Экономика магазина"
       columns={columns}
@@ -198,6 +199,7 @@ function Summary({ data }: { data: FinanceData }) {
       expandable={(r) => Boolean(r.lines?.length)}
       expand={(r) => <DataTable label={r.title} columns={LINE_COLUMNS} rows={r.lines ?? []} rowKey={(l) => l.id} />}
     />
+    </div>
   )
 }
 
@@ -225,7 +227,7 @@ function Skus({ data }: { data: FinanceData }) {
       {
         key: 'cogs',
         header: 'Себестоимость',
-        width: 'price',
+        width: 'md',
         numeric: true,
         align: 'end',
         sensitive: true,

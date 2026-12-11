@@ -9,7 +9,7 @@
   --color-border: #34312a;
   --color-border-strong: #494539;
   --color-control-border: #737067;
-  --color-field-border: #3d3a31;
+  --color-field-border: #4d493e;
 
   --color-text: #f3efe5;
   --color-text-muted: #aaa493;
@@ -52,8 +52,8 @@
   --color-skeleton: #2b2922;
   --color-skeleton-shine: #36332a;
 
-  --color-chart-bar: #3c392f;
-  --color-chart-bar-hover: #55513f;
+  --color-chart-bar: #4a463a;
+  --color-chart-bar-hover: #5f5a4c;
   --color-chart-line: #f3efe5;
   --color-chart-plan: #6c6757;
   --color-chart-2: #f3efe5;

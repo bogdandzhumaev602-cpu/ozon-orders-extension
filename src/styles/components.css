@@ -1915,3 +1915,33 @@ div.ui-text {
 .ui-input[data-masked] > input {
   filter: blur(var(--sensitive-blur));
 }
+
+/* ---------- правки после аудита интерфейса ---------- */
+/* кнопка-значок (крестик окна и др.) не сжимается рядом с длинным текстом */
+.ui-icon-button {
+  flex: none;
+}
+/* маленькие кнопки — тем же шрифтом, что подписи вкладок и поля */
+.ui-button[data-size='sm'] {
+  font-size: var(--font-size-sm);
+}
+/* обычная кнопка и поле в одной строке — одной рамкой */
+.ui-button[data-variant='default'] {
+  border-color: var(--color-field-border);
+}
+/* блок справа от числа (СПП, мини-график) не растит карточку: прижат к низу числа, выше уходит в отступ */
+.ui-stat__aside {
+  align-self: flex-end;
+  height: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: visible;
+}
+/* заметка у строки карточки («22,4 % · нет у 3») — мельче, чтобы не переносилась */
+.ui-stat__line-note {
+  font-size: var(--font-size-xs);
+}
+/* длинные пояснения под разделами — не шире удобной для чтения строки */
+.ui-stack > .ui-text[data-variant='small'] {
+  max-width: 90ch;
+}

@@ -33,14 +33,14 @@ export function ShopsTab() {
             <Badge tone="neutral">не обновлялся</Badge>
           ),
       },
-      { key: 'updated', header: 'Обновлено', render: (s) => (s.updated_at ? formatRelative(s.updated_at) : '—') },
-      { key: 'since', header: 'Данные с', render: (s) => (s.data_since ? s.data_since.split('-').reverse().join('.') : '—') },
+      { key: 'updated', header: 'Обновлено', width: 'date', render: (s) => (s.updated_at ? formatRelative(s.updated_at) : '—') },
+      { key: 'since', header: 'Данные с', width: 'date', render: (s) => (s.data_since ? s.data_since.split('-').reverse().join('.') : '—') },
       {
         key: 'enabled',
         header: 'Обновлять',
         render: (s) => <Switch checked={s.enabled} label={s.enabled ? 'да' : 'нет'} onChange={(on) => void setShopEnabled(s.company_id, on).then(dataChanged, fail)} />,
       },
-      { key: 'remove', header: '', align: 'end', render: (s) => <IconButton icon="trash" size="sm" label="Удалить магазин и его данные" onClick={() => setRemoving(s)} /> },
+      { key: 'remove', header: '', width: 'check', align: 'end', render: (s) => <IconButton icon="trash" size="sm" label="Удалить магазин и его данные" onClick={() => setRemoving(s)} /> },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

@@ -28,8 +28,8 @@ export type ColumnWidth = 'check' | 'narrow' | 'xs' | 'price' | 'date' | 'status
 
 const WIDTHS: Record<ColumnWidth, { track: string; min: number }> = {
   check: { track: '2.75rem', min: 2.75 },
-  narrow: { track: '4.5rem', min: 4.5 },
-  xs: { track: 'minmax(5rem, 0.5fr)', min: 5 },
+  narrow: { track: '5rem', min: 5 },
+  xs: { track: 'minmax(6rem, 0.5fr)', min: 6 },
   price: { track: 'minmax(6rem, 0.8fr)', min: 6 },
   date: { track: 'minmax(6rem, 0.8fr)', min: 6 },
   status: { track: 'minmax(7rem, 0.8fr)', min: 7 },

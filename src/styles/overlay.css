@@ -42,6 +42,10 @@
   gap: var(--space-3);
   padding: var(--space-5) var(--space-5) var(--space-3) var(--space-6);
 }
+.ui-modal__titles {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .ui-modal__title {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
@@ -65,6 +69,10 @@
   padding: var(--space-4) var(--space-6);
   border-top: 1px solid var(--color-border);
   background: var(--color-surface-2);
+}
+/* подвал с «служебной» кнопкой слева и подтверждением справа растягивается на всю ширину */
+.ui-modal__foot > .ui-row[data-justify='between'] {
+  flex: 1 1 auto;
 }
 .ui-confirm-text {
   display: flex;
@@ -444,6 +452,12 @@
   flex: none;
   vertical-align: middle;
 }
+/* зона нажатия «?» не меньше 24 px, сам значок — прежнего размера */
+.ui-helptip__button::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
 .ui-helptip__button {
   position: relative;
   display: inline-flex;
@@ -580,7 +594,7 @@
 }
 .ui-period__day:disabled {
   color: var(--color-text-faint);
-  opacity: 0.45;
+  opacity: 0.6;
   cursor: default;
 }
 .ui-period__day:focus-visible {
