@@ -127,6 +127,8 @@ void (async () => {
   const jobs = (stored[JOBS_KEY] as Record<string, JobState> | undefined) ?? {}
   const stuck = Object.entries(jobs).filter(([, job]) => job.running)
   if (stuck.length) await chrome.storage.local.set({ [JOBS_KEY]: { ...jobs, ...Object.fromEntries(stuck.map(([key, job]) => [key, { ...job, running: false, outcome: 'error', error: 'Загрузка прервалась: браузер выгрузил расширение. Повторите.' }])) } })
+  // метки на значке нет (прежняя метка тестовой сборки стирается)
+  void chrome.action.setBadgeText({ text: '' })
 })()
 
 chrome.runtime.onMessage.addListener((message: Command, sender, reply) => {

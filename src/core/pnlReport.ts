@@ -1,7 +1,7 @@
 // Excel финотчёта — те же четыре листа, что у MP Hub («Сводная», «ИТОГИ по SKU», «Подробно», «Неопознанное»): колонки,
 // цвета, формат чисел, закрепление, объединённые ячейки и подписи перенесены из modules/pnl/backend/engine/excel.py.
 // Числа — из того же расчёта, что на экране (pnl.ts). Нет только двух всплывающих примечаний к ячейкам.
-import { CABINET_KEY, orderedSections, pySum, recalcMainNote, subSum, type Charge, type PnlConfig, type PnlReport, type PnlTax, type PnlTotals } from './pnl'
+import { CABINET_KEY, orderedSections, pySum, subSum, type Charge, type PnlConfig, type PnlReport, type PnlTax, type PnlTotals } from './pnl'
 import { buildXlsx, columnName, type Cell, type RichStyle, type Sheet } from './xlsx'
 
 const FONT = 'Calibri'
@@ -293,9 +293,8 @@ function summarySheet(charges: Map<string, Charge>, totals: PnlTotals, cfg: PnlC
   return ws.sheet(o.sheet, `A${7 + (o.incomplete ? 1 : 0) + (o.note ? 1 : 0)}`)
 }
 
-/** Книга Excel финотчёта (build_workbook MP Hub для Ozon). note — справка о раскладке пересчёта стоимости услуг (для листа
- *  «По закрывающим документам»). */
-export function pnlWorkbook(report: PnlReport, period: string, note: string | null): Uint8Array {
+/** Книга Excel финотчёта (build_workbook MP Hub для Ozon), без поясняющих строк. */
+export function pnlWorkbook(report: PnlReport, period: string): Uint8Array {
   const { charges, totals, table, cfg, unknown } = report
   const incomplete = report.incomplete
   const sheets: Sheet[] = []
@@ -306,7 +305,7 @@ export function pnlWorkbook(report: PnlReport, period: string, note: string | nu
     summarySheet(charges, totals, cfg, period, {
       title: 'ФИНАНСОВЫЙ ОТЧЁТ OZON',
       sheet: 'Сводная',
-      note: recalcMainNote(totals.service_recalc),
+      note: null,
       incomplete,
       top: limit ? ['ВЫРУЧКА ПО ПРЕДЕЛЬНОЙ ЦЕНЕ', totals.limit_revenue] : null,
       pctLabel: limit ? '% от предельной' : '% от нетто',
@@ -318,7 +317,7 @@ export function pnlWorkbook(report: PnlReport, period: string, note: string | nu
     summarySheet(report.closing.charges, report.closing.totals, cfg, period, {
       title: 'ПО ЗАКРЫВАЮЩИМ ДОКУМЕНТАМ',
       sheet: 'По закрывающим документам',
-      note: `Ориентировочно как в закрывающих документах: «Пересчёт стоимости услуг» разложен по статьям, проценты — от суммы реализации (предельной цены в закрывающих документах нет). Итог и маржа — те же, что на листе «Сводная».${note ? ` ${note}` : ''}`,
+      note: null,
       incomplete: null,
       top: ['СУММА РЕАЛИЗАЦИИ', report.closing.realization],
       pctLabel: '% от реализации',

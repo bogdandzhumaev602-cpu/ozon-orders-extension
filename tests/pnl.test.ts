@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { financeView, monthBounds, monthsOf, pnlTax, shiftMonth, DEFAULT_TAX } from '../src/core/finance'
 import { monthNeedsSync } from '../src/core/hub'
-import { RECALC_SECTION, calculatePnl, parseChargesReport, recalcMainNote, recalcNote, spreadServiceRecalc, type EngineRow, type PnlTax, type PnlTotals } from '../src/core/pnl'
+import { RECALC_SECTION, calculatePnl, parseChargesReport, recalcNote, spreadServiceRecalc, type EngineRow, type PnlTax, type PnlTotals } from '../src/core/pnl'
 import { OZON_DICTIONARY } from '../src/core/pnlDictionary'
 import { pnlFileName, pnlPeriod, pnlWorkbook, taxTitle } from '../src/core/pnlReport'
 import { buildXlsx, readXlsx, readXlsxSheets } from '../src/core/xlsx'
@@ -81,7 +81,6 @@ describe('по закрывающим документам — как MP Hub д�
   })
 
   it('налог магазина переводится в доли, подпись — как у MP Hub', () => {
-    expect(recalcMainNote(0)).toBeNull()
     expect(pnlTax({ system: 'usn', base: 'income', rate: 9, vat: 0, vatDeduction: false })).toEqual({ system: 'usn', base: 'income', rate: 0.09, vat: 0, vat_deduction: false })
     expect(taxTitle(pnlTax(DEFAULT_TAX))).toBe('УСН «доходы» 6%')
     expect(taxTitle({ system: 'osno', base: 'income', rate: 0.25, vat: 0.22, vat_deduction: true })).toBe('ОСНО 25%')
@@ -122,7 +121,6 @@ describe('основной отчёт: статьи как в кабинете, 
     r.table.rows.forEach((x) => expect(x.margin).toBeCloseTo(r.closing.table.rows.find((c) => c.sku === x.sku)!.margin, 9))
     expect((r.table.rows.reduce((n, x) => n + (x.recalc ?? 0), 0) + (r.table.cab_recalc ?? 0))).toBeCloseTo(120.37, 9)
     expect(r.table.tot_margin).toBeCloseTo(113.3, 9)
-    expect(recalcMainNote(r.totals.service_recalc)).toMatch(/^Статьи расходов — как в кабинете Ozon.*\+120,37 ₽ — отдельной строкой/)
   })
 })
 
@@ -193,10 +191,13 @@ describe('Excel финотчёта', () => {
     const r = calc({ system: 'usn', base: 'income', rate: 0.06, vat: 0, vat_deduction: false })
     const period = pnlPeriod('2026-12-01', '2026-12-11')
     expect(period).toBe('01.12.2026 – 11.12.2026')
-    const bytes = pnlWorkbook(r, period, recalcNote(r.recalc))
+    const bytes = pnlWorkbook(r, period)
     const sheet = await readXlsx(bytes)
     expect(sheet[0][0]).toBe('ФИНАНСОВЫЙ ОТЧЁТ OZON')
     expect(sheet[1][0]).toBe('Период: 01.12.2026 – 11.12.2026   ·   УСН «доходы» 6%   ·   НДС: 0%')
+    // без поясняющих строк: после периода — пустая строка и сразу маржа
+    expect(sheet[2].every((c) => !c)).toBe(true)
+    expect(sheet[3][0]).toBe('МАРЖА (ЧИСТАЯ ПРИБЫЛЬ)')
     expect(sheet.find((row) => row[0] === 'ВЫРУЧКА ПО ПРЕДЕЛЬНОЙ ЦЕНЕ')?.[1]).toBe('5800')
     for (const row of sheet.filter((x) => x[0] === 'МАРЖА (ЧИСТАЯ ПРИБЫЛЬ)')) expect(Number(row[1])).toBeCloseTo(-89.45, 9)
     expect(sheet.find((row) => row[0] === '    Пересчёт стоимости услуг (уменьшает расходы маркетплейса)')?.[1]).toBe('120.37')
@@ -206,6 +207,7 @@ describe('Excel финотчёта', () => {
     expect([...sheets.keys()]).toEqual(names)
     const closing = sheets.get('По закрывающим документам')!
     expect(closing[0][0]).toBe('ПО ЗАКРЫВАЮЩИМ ДОКУМЕНТАМ')
+    expect(closing[3][0]).toBe('МАРЖА (ЧИСТАЯ ПРИБЫЛЬ)')
     expect(closing.find((row) => row[0] === 'СУММА РЕАЛИЗАЦИИ')?.[1]).toBe('3700')
     expect(closing.find((row) => row[0] === 'Статья')?.[2]).toBe('% от реализации')
     expect(closing.some((row) => String(row[0]).trim().startsWith('Пересчёт стоимости услуг'))).toBe(false)

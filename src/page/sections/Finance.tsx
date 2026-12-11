@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react'
 import { mskToday } from '../../core/dates'
 import { setPref } from '../../core/db'
 import { monthBounds, monthsOf, normalizeTax, shiftMonth, type FinAccrual, type FinLine, type SkuPnl, type TaxProfile } from '../../core/finance'
-import { RECALC_SECTION, recalcMainNote, recalcNote } from '../../core/pnl'
+import { RECALC_SECTION } from '../../core/pnl'
 import { pnlFileName, pnlPeriod, pnlWorkbook } from '../../core/pnlReport'
 import { FIN_MAX_MONTHS, getFinance, getGoods, getTax, taxLabel, type FinanceData } from '../../core/hub'
 import type { ShopInfo } from '../../core/queries'
@@ -360,15 +360,13 @@ export function FinanceSection({ shop }: { shop: ShopInfo }) {
   const download = () => {
     if (!data || !applied) return
     const period = pnlPeriod(applied.from, applied.to)
-    saveBytes(pnlFileName(shop.name, period), pnlWorkbook(data.report, period, recalcNote(data.report.recalc)))
+    saveBytes(pnlFileName(shop.name, period), pnlWorkbook(data.report, period))
   }
 
   const t = data?.pnl.totals
   const spp = data && data.sales.limit > 0 ? (data.sales.limit - data.sales.realization) / data.sales.limit : null
   // всё, что удержал Ozon, кроме рекламы и возвратов: комиссия, логистика, эквайринг, прочие услуги, свои статьи-расходы, неопознанные удержания
   const ozonExpenses = t ? t.commission + t.acquiring + t.logistics + t.other + t.extra + t.unknown_expense : 0
-  // на экране статьи как в кабинете; раскладка пересчёта по статьям — на листе Excel «По закрывающим документам»
-  const note = data ? recalcMainNote(data.report.totals.service_recalc) : null
   const open = data?.months.filter((m) => m.through && m.through < monthBounds(m.month).last) ?? []
   const soldWithoutCost = useMemo(() => data?.pnl.missingCosts.map((m) => m.offer_id).filter(Boolean) ?? [], [data])
   // товары в продаже, а если список товаров ещё не читался — товары из начислений
@@ -506,11 +504,6 @@ export function FinanceSection({ shop }: { shop: ShopInfo }) {
                 Скачать Excel
               </Button>
             </Row>
-            {note ? (
-              <Text variant="small" tone="muted">
-                {note}
-              </Text>
-            ) : null}
             {tab === 'summary' ? <Summary data={data} /> : null}
             {tab === 'skus' ? <Skus data={data} /> : null}
             {tab === 'accruals' ? <Accruals data={data} /> : null}

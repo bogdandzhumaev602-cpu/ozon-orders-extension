@@ -1,7 +1,7 @@
 {
   "name": "ozon-orders-extension",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "description": "Расширение браузера «Ozon Хаб»: заказы и ДРР, финотчёт и расчёт поставки по данным кабинета продавца Ozon",
   "scripts": {
