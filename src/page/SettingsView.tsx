@@ -1,10 +1,12 @@
 // Настройки расширения (как настройки модуля в MP Hub): окно обновления, когда окно расширения обновляет само, паузы между
-// запросами к кабинету. Здесь же: что хранит расширение и удаление всех данных.
+// запросами к кабинету. Здесь же: копия данных (перенос в другой браузер), что хранит расширение и удаление всех данных.
 import { Banner, Button, Card, CardHeader, ConfirmDialog, Field, FormGrid, Input, Row, Stack, Text, useToast } from '@ui'
 import { useEffect, useState } from 'react'
-import { clearAll } from '../core/db'
-import { normalizeSettings } from '../core/settings'
+import { formatDateTime } from '@format'
+import { clearAll, exportData, importData, parseBackup, type Backup } from '../core/db'
+import { normalizeSettings, type Settings } from '../core/settings'
 import { dataChanged, saveSettings, useSettings } from './data'
+import { pickFile, saveBytes } from './files'
 
 export function SettingsView() {
   const toast = useToast()
@@ -15,6 +17,7 @@ export function SettingsView() {
   const [pauseMax, setPauseMax] = useState(String(settings.pauseMax))
   const [clearing, setClearing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [restore, setRestore] = useState<Backup | null>(null)
   useEffect(() => {
     setWindowDays(String(settings.windowDays))
     setStale(String(settings.staleMinutes))
@@ -37,6 +40,37 @@ export function SettingsView() {
       .then(() => {
         toast.success('Все данные расширения удалены')
         setClearing(false)
+        dataChanged()
+      })
+      .catch((e: unknown) => toast.error(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false))
+  }
+
+  const saveCopy = async () => {
+    try {
+      const backup = await exportData(settings)
+      saveBytes(`Ozon Хаб — копия данных ${backup.exported_at.slice(0, 10)}.json`, new TextEncoder().encode(JSON.stringify(backup)), 'application/json')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const pickCopy = async () => {
+    const file = await pickFile('.json,application/json')
+    if (!file) return
+    try {
+      setRestore(parseBackup(await file.text()))
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const confirmRestore = () => {
+    if (!restore) return
+    setBusy(true)
+    importData(restore)
+      .then(async (counts) => {
+        if (restore.settings) await saveSettings(normalizeSettings(restore.settings as Partial<Settings>))
+        toast.success(`Данные загружены: магазинов ${counts.shops}, строк заказов ${counts.postings}, себестоимость — ${counts.costs} товаров`)
+        setRestore(null)
         dataChanged()
       })
       .catch((e: unknown) => toast.error(e instanceof Error ? e.message : String(e)))
@@ -69,6 +103,20 @@ export function SettingsView() {
           </Row>
         </Stack>
       </Card>
+      <Card>
+        <Stack gap="sm">
+          <CardHeader title="Копия данных" subtitle="Чтобы перенести всё в другой браузер или на другой компьютер: заказы, расход, начисления, остатки, себестоимость, налог, словарь статей и настройки" />
+          <Row gap="sm" wrap>
+            <Button icon="download" onClick={() => void saveCopy()}>
+              Сохранить копию
+            </Button>
+            <Button onClick={() => void pickCopy()}>Загрузить копию</Button>
+          </Row>
+        </Stack>
+      </Card>
+      <ConfirmDialog open={restore !== null} title="Загрузить копию данных?" confirmLabel="Загрузить" loading={busy} onConfirm={confirmRestore} onCancel={() => setRestore(null)}>
+        <Text>Данные в этом браузере заменятся данными из копии от {restore ? formatDateTime(restore.exported_at) : ''}.</Text>
+      </ConfirmDialog>
       <Card>
         <Stack gap="sm">
           <CardHeader title="Что хранит и отправляет расширение" />

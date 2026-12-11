@@ -193,6 +193,58 @@ export async function clearAll(): Promise<void> {
   await tx.done
 }
 
+// ---------- копия данных: перенос в другое расширение, браузер или на другой компьютер ----------
+
+const ALL_STORES = ['shops', 'postings', 'spend', 'runs', 'catalog', 'products', 'costs', 'fin', 'plan', 'prefs'] as const
+type StoreName = (typeof ALL_STORES)[number]
+
+/** Файл копии: все таблицы расширения как есть и настройки обновления. */
+export interface Backup {
+  format: 'ozon-hub-backup'
+  v: 1
+  exported_at: string
+  stores: Partial<Record<StoreName, unknown[]>>
+  settings?: unknown
+}
+
+export async function exportData(settings?: unknown): Promise<Backup> {
+  const base = await db()
+  const stores: Partial<Record<StoreName, unknown[]>> = {}
+  for (const name of ALL_STORES) stores[name] = await base.getAll(name)
+  return { format: 'ozon-hub-backup', v: 1, exported_at: nowIso(), stores, ...(settings === undefined ? {} : { settings }) }
+}
+
+/** Текст файла -> копия; не тот файл — понятная ошибка. */
+export function parseBackup(text: string): Backup {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new Error('Это не файл копии данных: выберите файл, сохранённый кнопкой «Сохранить копию».')
+  }
+  const b = raw as Partial<Backup>
+  if (!b || b.format !== 'ozon-hub-backup' || typeof b.stores !== 'object' || b.stores === null) throw new Error('Это не файл копии данных: выберите файл, сохранённый кнопкой «Сохранить копию».')
+  for (const [name, rows] of Object.entries(b.stores)) if (!(ALL_STORES as readonly string[]).includes(name) || !Array.isArray(rows)) throw new Error(`Файл копии повреждён: непонятная таблица «${name}».`)
+  return b as Backup
+}
+
+/** Заменить все данные расширения данными из копии (одной транзакцией: или всё, или ничего). Сколько записей в таблицах. */
+export async function importData(backup: Backup): Promise<Record<StoreName, number>> {
+  const base = await db()
+  const tx = base.transaction(ALL_STORES, 'readwrite')
+  const ops: Promise<unknown>[] = []
+  const counts = {} as Record<StoreName, number>
+  for (const name of ALL_STORES) {
+    const store = tx.objectStore(name)
+    const rows = backup.stores[name] ?? []
+    ops.push(store.clear())
+    for (const row of rows) ops.push(store.put(row as never))
+    counts[name] = rows.length
+  }
+  await Promise.all([...ops, tx.done])
+  return counts
+}
+
 /** Все записи магазина в хранилище с ключом [магазин, …]. */
 const shopRange = (companyId: string) => IDBKeyRange.bound([companyId], [companyId, []])
 
