@@ -129,6 +129,8 @@ export interface FinTotals {
   drr: number | null
   sold: number
   returned: number
+  /** Штуки в себестоимости: проданные минус возвращённые. */
+  cogs_qty: number
   /** Сумма всех начислений периода (сверка с «Итого» кабинета). */
   check: number
 }
@@ -273,6 +275,7 @@ export function financeView(report: PnlReport, costKop: (article: string, sku: s
       drr: t.pct_base ? t.drr : null,
       sold: t.qty_sold,
       returned: t.qty_returned,
+      cogs_qty: t.qty_cogs,
       check: kop(report.totalCheck),
     },
     sections: view,

@@ -515,6 +515,11 @@ export function aggregateRows(rows: EngineRow[], sections: Record<string, PnlSec
 
 const subsOf = (sections: Record<string, PnlSectionCfg>, sectionId: string): string[] => Object.keys(sections[sectionId]?.subcategories ?? {})
 
+/** Штуки для себестоимости: проданные минус возвращённые — возврат приходит на склад, его себестоимость не расход (так же
+ *  выручка берётся за вычетом возвратов). Без ограничения нулём: возврат продажи прошлого периода уменьшает себестоимость
+ *  так же, как его сумма уменьшает выручку. */
+export const cogsQty = (d: Charge): number => d.qty_sold - d.qty_returned
+
 /** Сумма подстатей по всем SKU — в порядке «SKU, потом подстатья», как в MP Hub. */
 export function subsSum(charges: Map<string, Charge>, subIds: string[]): number {
   return pySum(
@@ -555,6 +560,8 @@ export interface PnlTotals {
   drr: number
   qty_sold: number
   qty_returned: number
+  /** Штуки в себестоимости: проданные минус возвращённые по товарам с SKU. */
+  qty_cogs: number
   /** «Все расходы маркетплейса» (возвраты, комиссия, логистика, эквайринг, маркетинг, прочее, свои статьи, неопознанные
    *  удержания) за вычетом пересчёта стоимости услуг. */
   all_mp_expenses: number
@@ -594,7 +601,8 @@ export function computeTotals(charges: Map<string, Charge>, cfg: PnlConfig, opts
   const all = [...charges.values()]
   const unrecIncome = pySum(all.map((d) => d.unrec_income))
   const unrecExpense = expenseOf(pySum(all.map((d) => d.unrec_expense)))
-  const cogsTotal = pySum([...charges.entries()].filter(([sku]) => sku !== CABINET_KEY).map(([sku, d]) => cfg.cost(sku, d.article ?? '') * d.qty_sold))
+  const goods = [...charges.entries()].filter(([sku]) => sku !== CABINET_KEY)
+  const cogsTotal = pySum(goods.map(([sku, d]) => cfg.cost(sku, d.article ?? '') * cogsQty(d)))
 
   const isOsno = cfg.tax.system === 'osno'
   const baseKind = isOsno ? 'income_minus_expense' : cfg.tax.base
@@ -674,6 +682,7 @@ export function computeTotals(charges: Map<string, Charge>, cfg: PnlConfig, opts
     drr: pctBase ? marketingTotal / pctBase : 0.0,
     qty_sold: all.reduce((n, d) => n + d.qty_sold, 0),
     qty_returned: all.reduce((n, d) => n + d.qty_returned, 0),
+    qty_cogs: goods.reduce((n, [, d]) => n + cogsQty(d), 0),
     all_mp_expenses: allMpExpenses,
     service_recalc: recalc,
   }
@@ -749,7 +758,7 @@ export function skuTable(charges: Map<string, Charge>, cfg: PnlConfig, totals: P
     const mktDict = expenseOf(sumOf(d, mktIds))
     const mkt = Math.abs(mktDict) > 0.01 ? mktDict : 0.0 // файла продвижения у расширения нет
     const costUnit = cfg.cost(sku, d.article ?? '')
-    const cogs = costUnit * qty
+    const cogs = costUnit * cogsQty(d)
     const sec: Record<string, number> = {}
     for (const [sid] of sections) sec[sid] = expenseOf(sumOf(d, subsOf(cfg.sections, sid)))
     const net = rev - ret

@@ -234,7 +234,7 @@ function summarySheet(charges: Map<string, Charge>, totals: PnlTotals, cfg: PnlC
       ws.heights[r] = 24
       r += 2
       section('СЕБЕСТОИМОСТЬ', COGS)
-      line(`Себестоимость реализ. продукции (${spaced(totals.qty_sold)} шт)`, totals.cogs_total, -1, base)
+      line(`Себестоимость реализ. продукции (${spaced(totals.qty_cogs)} шт${totals.qty_returned ? ' без возвратов' : ''})`, totals.cogs_total, -1, base)
       line('Итого Себестоимость', totals.cogs_total, -1, base, true, BG_LIGHT, false)
     }
   }

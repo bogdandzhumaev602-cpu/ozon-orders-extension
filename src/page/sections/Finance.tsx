@@ -11,7 +11,7 @@ import { RECALC_SECTION } from '../../core/pnl'
 import { pnlFileName, pnlPeriod, pnlWorkbook } from '../../core/pnlReport'
 import { FIN_MAX_MONTHS, getFinance, getGoods, getTax, taxLabel, type FinanceData } from '../../core/hub'
 import type { ShopInfo } from '../../core/queries'
-import { moneyKop, pieces, spanLabel } from '../calc'
+import { moneyKop, moneyKop2, pieces, spanLabel } from '../calc'
 import { command, dataChanged, useJob, useQuery } from '../data'
 import { saveBytes } from '../files'
 import { useStored } from '../state'
@@ -162,7 +162,7 @@ function summaryRows(data: FinanceData): SummaryRow[] {
   if (t.unknown_expense) rows.push({ key: 'unknown_expense', title: 'Неопознанные удержания (расход)', kop: -t.unknown_expense, lines: pnl.unknown.filter((u) => u.kop < 0).map(lineOf) })
   // статьи выше — как в кабинете Ozon; пересчёт уменьшает расходы маркетплейса целиком (по статьям — лист Excel «по закрывающим документам»)
   if (t.recalc) rows.push({ key: 'recalc', title: 'Пересчёт стоимости услуг', kop: t.recalc, note: t.recalc > 0 ? 'Ozon вернул часть стоимости услуг — уменьшает расходы' : 'Ozon доначислил за услуги — увеличивает расходы', lines: pnl.accruals.filter((a) => a.section === RECALC_SECTION).map(lineOf) })
-  rows.push({ key: 'cogs', title: 'Себестоимость проданного', kop: -t.cogs, note: pnl.missingCosts.length ? `нет у ${pnl.missingCosts.length} ${plural(pnl.missingCosts.length, 'товара', 'товаров', 'товаров')}` : `${pieces(t.sold)} шт` })
+  rows.push({ key: 'cogs', title: 'Себестоимость проданного', kop: -t.cogs, note: pnl.missingCosts.length ? `нет у ${pnl.missingCosts.length} ${plural(pnl.missingCosts.length, 'товара', 'товаров', 'товаров')}` : `${pieces(t.cogs_qty)} шт${t.returned ? ' без возвратов' : ''}` })
   rows.push({ key: 'tax', title: t.tax_min ? 'Налог (минимальный 1 % дохода)' : 'Налог', kop: -t.tax, note: `${taxLabel(tax)} · база ${moneyKop(t.tax_base)}` })
   if (t.vat > 0) rows.push({ key: 'vat', title: 'НДС к уплате', kop: -t.vat })
   rows.push({ key: 'margin', title: 'Прибыль', kop: t.margin, strong: true, pct: t.margin_pct, note: t.sold ? `${moneyKop(Math.round(t.margin / t.sold))} на штуку` : undefined })
@@ -233,7 +233,7 @@ function Skus({ data }: { data: FinanceData }) {
         sensitive: true,
         render: (r) => (!r.sku ? '' : r.cost_kop === null ? <Text tone="warning" variant="small">нет</Text> : moneyKop(-r.cogs)),
         sort: (r) => r.cogs,
-        tooltip: (r) => (r.cost_kop === null ? undefined : `${moneyKop(r.cost_kop)} за штуку`),
+        tooltip: (r) => (r.cost_kop === null ? undefined : `${r.cost_kop % 100 ? moneyKop2(r.cost_kop) : moneyKop(r.cost_kop)} × ${pieces(r.sold - r.returned)} шт${r.returned ? ' (продано минус возвраты)' : ''}`),
       },
       sum('commission', 'Комиссия', (r) => -r.commission - r.acquiring),
       sum('logistics', 'Логистика', (r) => -r.logistics),
