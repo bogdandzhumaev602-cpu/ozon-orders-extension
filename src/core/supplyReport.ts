@@ -1,5 +1,7 @@
 // Excel расчёта поставки MP Hub (modules/supply/backend/engine/report.py) — перенос один в один: те же листы, колонки,
 // формулы, цвета, группировка складов под «+», тепловая карта и методика. Числа — из перенесённого расчёта (supplyHub.ts).
+// Своё: в «Остатках по кластерам» к «Доступно к продаже» добавлены поставки в пути (и заявки, если они идут в расчёт),
+// ячейки с ними — жёлтые.
 import {
   CANCELLED,
   buildClusterMatrix,
@@ -20,6 +22,8 @@ import { buildXlsx, columnName, type Cell, type RichStyle, type Sheet } from './
 
 const BORDER_COLOR = 'BFBFBF'
 const NUMBER_FORMAT = '#,##0;(#,##0);-'
+/** Ячейка «Остатков по кластерам», в числе которой есть товар в пути. */
+export const MOVING_FILL = 'FFE699'
 const REQUESTS_MODE_RU: Record<RequestsMode, string> = { yes: 'учитываются в резерве', no: 'игнорируются', summary: 'только в сводке' }
 
 interface Font {
@@ -152,7 +156,11 @@ const clusterBody = (total: boolean): Style => ({ font: total ? arial(10, { bold
 
 // ---------- листы с кластерами и складами ----------
 
-function renderClusterSheet(ws: Ws, title: string, colMeta: ColumnMeta[], rows: number[][], articles: string[], summary: [string, string | number][], refs: ClusterRef[]): void {
+/** Строка сводки: подпись, число и, если нужно, цвет подписи (как у отмеченных ячеек листа). */
+type SummaryLine = [string, string | number] | [string, string | number, string]
+
+/** marks — та же сетка, что rows: ячейки, где значение больше нуля, заливаются цветом fill. */
+function renderClusterSheet(ws: Ws, title: string, colMeta: ColumnMeta[], rows: number[][], articles: string[], summary: SummaryLine[], refs: ClusterRef[], marks?: { cells: number[][]; fill: string }): void {
   ws.set(1, 1, title)
   ws.style(1, 1, { font: arial(14, { bold: true }) })
   ws.set(3, 1, 'Артикул')
@@ -192,6 +200,7 @@ function renderClusterSheet(ws: Ws, title: string, colMeta: ColumnMeta[], rows: 
     rows[i].forEach((value, j) => {
       ws.set(r, 2 + j, value)
       ws.style(r, 2 + j, clusterBody(colMeta[j].is_total))
+      if (marks && (marks.cells[i]?.[j] ?? 0) > 0) ws.style(r, 2 + j, { fill: marks.fill })
     })
   })
   const sumCol = 2 + colMeta.length + 1
@@ -200,9 +209,9 @@ function renderClusterSheet(ws: Ws, title: string, colMeta: ColumnMeta[], rows: 
   ws.set(3, sc, 'Сводка')
   ws.style(3, sc, { font: arial(10, { bold: true }), fill: 'FFE699' })
   ws.merge(3, sc, 3, sc + 1)
-  summary.forEach(([label, value], i) => {
+  summary.forEach(([label, value, fill], i) => {
     ws.set(4 + i, sc, label)
-    ws.style(4 + i, sc, { font: arial(), ...BORDER })
+    ws.style(4 + i, sc, { font: arial(), ...BORDER, ...(fill ? { fill } : {}) })
     ws.set(4 + i, sc + 1, value)
     ws.style(4 + i, sc + 1, { font: arial(10, { bold: true, color: '0070C0' }), fmt: NUMBER_FORMAT, h: 'right', ...BORDER })
   })
@@ -211,6 +220,17 @@ function renderClusterSheet(ws: Ws, title: string, colMeta: ColumnMeta[], rows: 
   ws.heights[3] = 32
   ws.heights[4] = 35
   ws.freeze = 'B5'
+}
+
+/** Числа листа «Остатки по кластерам»: «Доступно к продаже» + «В поставках в пути» (+ «В заявках на поставку», когда
+ *  заявки идут в расчёт) — так видно, что расчёт считает остатком кластера. Вторая сетка — сколько из числа ещё едет:
+ *  эти ячейки жёлтые. Столбцы те же: кластер «Итого» и его склады под «+». */
+export function stockPivot(stockWh: WarehouseRow[], articles: string[], clustersOrder: string[], mode: RequestsMode): { meta: ColumnMeta[]; rows: number[][]; moving: number[][] } {
+  const moving = (w: WarehouseRow): number => w.in_transit + (mode === 'yes' ? w.in_requests : 0)
+  const [meta, rows] = buildClusterPivot(stockWh.map((w) => [w.article, w.cluster, w.warehouse, w.available + moving(w)]), articles, clustersOrder)
+  // те же пары кластер–склад, поэтому и столбцы те же
+  const [, way] = buildClusterPivot(stockWh.map((w) => [w.article, w.cluster, w.warehouse, moving(w)]), articles, clustersOrder)
+  return { meta, rows, moving: way }
 }
 
 // ---------- матрица «По кластерам» и тепловая карта ----------
@@ -380,19 +400,20 @@ export function supplyWorkbook({ result, orders, refs, horizon, growth, requests
   if (stockWh) {
     const ws2 = new Ws('Остатки по кластерам')
     sheets.push(ws2)
-    const [meta, rows] = buildClusterPivot(stockWh.map((w) => [w.article, w.cluster, w.warehouse, w.available]), articles, clustersOrdered)
+    const { meta, rows, moving } = stockPivot(stockWh, articles, clustersOrdered, requests)
     const sum = (f: (w: WarehouseRow) => number): number => stockWh.reduce((s, w) => s + f(w), 0)
-    renderClusterSheet(ws2, 'Остатки Ozon по кластерам и складам (Доступно к продаже)', meta, rows, articles, [
+    const way = requests === 'yes' ? 'в пути и в заявках' : 'в пути'
+    renderClusterSheet(ws2, `Остатки Ozon по кластерам и складам: доступно к продаже + ${way} (жёлтые ячейки — в числе есть товар ${way})`, meta, rows, articles, [
       ['Доступно к продаже, всего', sum((w) => w.available)],
       ['Готовим к продаже, всего', sum((w) => w.preparing)],
-      ['В поставках (в пути), всего', sum((w) => w.in_transit)],
+      ['В поставках (в пути), всего', sum((w) => w.in_transit), MOVING_FILL],
       ['Возвраты от покупателей', sum((w) => w.returning)],
-      ['В заявках на поставку', sum((w) => w.in_requests)],
+      requests === 'yes' ? ['В заявках на поставку', sum((w) => w.in_requests), MOVING_FILL] : ['В заявках на поставку', sum((w) => w.in_requests)],
       ['', ''],
       ['Уникальных артикулов', new Set(stockWh.map((w) => w.article)).size],
       ['Уникальных складов', new Set(stockWh.map((w) => w.warehouse)).size],
       ['Уникальных кластеров', new Set(stockWh.map((w) => w.cluster)).size],
-    ], refs)
+    ], refs, { cells: moving, fill: MOVING_FILL })
   }
 
   const lines = (o: OrderLine): number => o.n ?? 1
@@ -447,10 +468,10 @@ export function supplyWorkbook({ result, orders, refs, horizon, growth, requests
     ['', 'Резерв = MIN(MAX(Потребность − Канал, 0), Факт доступно). Излишки = Факт доступно − Резерв.'],
     ['', ''],
     ['Блок 2. Остатки и заказы по кластерам', ''],
-    ['', "Остатки взяты из листа 'Товар-склад' отчёта Ozon — показатель 'Доступно к продаже'."],
+    ['', `Остатки взяты из листа 'Товар-склад' отчёта Ozon: 'Доступно к продаже' + 'В поставках в пути'${requests === 'yes' ? " + 'В заявках на поставку'" : ''}. Жёлтая ячейка — в числе есть товар, который ещё едет на склад; расчёт по кластерам считает его остатком этого кластера.`],
     ['', 'Заказы: два листа — по кластеру ДОСТАВКИ (куда заказали) и по кластеру ОТГРУЗКИ (откуда везли).'],
     ['', 'Для распределения поставки каждый заказ относится ровно одному кластеру (см. блок 3).'],
-    ['', "Для раскрытия кластера нажмите '+' в заголовке Excel — увидите склады (на листе отгрузки)."],
+    ['', "Для раскрытия кластера нажмите '+' в заголовке Excel — увидите склады (на листах остатков и отгрузки)."],
     ['', ''],
     ['Блок 3. Распределение поставки', ''],
     ['', 'Вычисляется только для артикулов с дефицитом (Потребность > Канал + Доступно).'],

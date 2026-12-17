@@ -9,6 +9,7 @@ import { supplyTemplates, supplyWorkbook } from '../src/core/exports'
 import { getSupply } from '../src/core/hub'
 import { DEFAULT_SUPPLY, clusterList, normalizeSupply, supplyByCluster, supplyCalc, supplyWindow } from '../src/core/supply'
 import { CLUSTER_ROADS, DEFAULT_CLUSTERS, SupplyError, buildClusterDemand, buildDistribution, calculate, clusterRouter, collapseCards, collapseWarehouses, packOrders, parseOrdersReport, parseStockReport, readCsv, roadDistances, validOrders, type ClusterRef, type OrderLine, type Params, type ReserveRow } from '../src/core/supplyHub'
+import { stockPivot } from '../src/core/supplyReport'
 import { dayChunks, syncSupply } from '../src/core/sync'
 import { buildXlsx, readXlsx, readXlsxSheets, type Cell } from '../src/core/xlsx'
 import { SCENARIOS, supplyFixture } from './supplyData'
@@ -425,6 +426,38 @@ describe('файлы поставки', () => {
     expect(reserve[4][0]).toBe('=формула')
     expect(sheets.get('Остатки по кластерам')![3]).toContain('ХОРУГВИНО_РФЦ')
     expect(sheets.get('Заказы (откуда отгрузка)')![3]).toContain('Свой склад')
+  })
+
+  it('остатки по кластерам — доступно + в пути (+ заявки, если идут в расчёт); где едет товар — отмечено', () => {
+    const NSK = 'Новосибирск'
+    const row = (cluster: string, warehouse: string, available: number, in_transit: number, in_requests: number) => ({ article: 'ПИ/1', cluster, warehouse, available, preparing: 1, in_requests, in_transit, returning: 1 })
+    const wh = [row(MSK, 'ХОРУГВИНО_РФЦ', 0, 120, 0), row(MSK, 'ЖУКОВСКИЙ_РФЦ', 2, 0, 0), row(NSK, 'НОВОСИБИРСК_3_РФЦ', 1, 0, 40), row(KZN, 'КАЗАНЬ_РФЦ', 0, 0, 0)]
+    const yes = stockPivot(wh, ['ПИ/1', 'Нет'], [MSK, NSK, KZN], 'yes')
+    expect(yes.meta.map((m) => m.warehouse ?? `${m.cluster} итого`)).toEqual([`${MSK} итого`, 'ЖУКОВСКИЙ_РФЦ', 'ХОРУГВИНО_РФЦ', `${NSK} итого`, 'НОВОСИБИРСК_3_РФЦ', `${KZN} итого`, 'КАЗАНЬ_РФЦ'])
+    // «готовим» и возвраты в число не входят: только доступно, в пути и заявки
+    expect(yes.rows).toEqual([[122, 2, 120, 41, 41, 0, 0], [0, 0, 0, 0, 0, 0, 0]])
+    expect(yes.moving).toEqual([[120, 0, 120, 40, 40, 0, 0], [0, 0, 0, 0, 0, 0, 0]])
+    // заявки только в сводке — в число и отметку не идут, как и в расчёт
+    const summary = stockPivot(wh, ['ПИ/1'], [MSK, NSK, KZN], 'summary')
+    expect(summary.rows).toEqual([[122, 2, 120, 1, 1, 0, 0]])
+    expect(summary.moving).toEqual([[120, 0, 120, 0, 0, 0, 0]])
+  })
+
+  it('в Excel остатки по кластерам с поставками в пути: число = доступно + в пути + заявки', async () => {
+    const file = supplyWorkbook({ result: r, orders: fixture.orders, refs: DEFAULT_CLUSTERS, horizon: p.horizon_days, growth: p.growth, requests: p.include_requests })
+    const sheet = (await readXlsxSheets(file, ['Остатки по кластерам'])).get('Остатки по кластерам')!
+    expect(sheet[0][0]).toContain('доступно к продаже + в пути и в заявках')
+    const header = sheet[3]
+    const column = header.indexOf('ХОРУГВИНО_РФЦ')
+    const wh = collapseWarehouses(fixture.wh).filter((w) => w.warehouse === 'ХОРУГВИНО_РФЦ')
+    let checked = 0
+    for (const line of sheet.slice(4)) {
+      const w = wh.find((x) => x.article === line[0])
+      if (!w) continue
+      expect(Number(line[column])).toBe(w.available + w.in_transit + w.in_requests)
+      checked += w.in_transit + w.in_requests > 0 ? 1 : 0
+    }
+    expect(checked).toBeGreaterThan(0)
   })
 
   it('файлы заявки — как в MP Hub: кластеры первого товара по убыванию, потом справочник; один кластер — один файл', async () => {
