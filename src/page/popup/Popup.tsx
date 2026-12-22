@@ -5,7 +5,7 @@
 // странице расширения. В кабинете ничего не меняется.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CABINET_ORIGIN, CABINET_URL } from '../../core/cabinet'
-import { readCurrentCompany } from '../../core/pagefns'
+import { currentOf, readCompanies } from '../../core/pagefns'
 import { getShopOverview } from '../../core/queries'
 import { dayLabel, drrHint, drrOf, formatDrr, formatSpp, limitComparison, money, moneyKop, pieces, spanLabel, sppOf, view, type Cancels } from '../calc'
 import { command, useQuery, useSettings, useStatus } from '../data'
@@ -35,8 +35,8 @@ async function findCompany(): Promise<Found> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab?.id || !tab.url?.startsWith(CABINET_ORIGIN)) return { state: 'no-cabinet' }
   try {
-    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: readCurrentCompany })
-    const company = res?.result as Company | null | undefined
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: readCompanies })
+    const company = currentOf(res?.result)
     return company ? { state: 'ok', tabId: tab.id, company } : { state: 'no-company', tabId: tab.id }
   } catch {
     return { state: 'no-company', tabId: tab.id }
@@ -62,6 +62,10 @@ export function Popup() {
   const status = useStatus()
   const settings = useSettings()
   const asked = useRef(false)
+  const look = () => {
+    setFound({ state: 'loading' })
+    void findCompany().then(setFound)
+  }
   useEffect(() => {
     void findCompany().then(setFound)
   }, [])
@@ -116,7 +120,19 @@ export function Popup() {
     )
   }
   if (found.state === 'no-company') {
-    return <p className="warn">Не вижу открытый магазин: войдите в кабинет Ozon (пароль и проверки — только вы сами) или дождитесь загрузки страницы и откройте окно ещё раз.</p>
+    return (
+      <div className="stack">
+        <p className="warn">Не вижу открытый магазин: войдите в кабинет Ozon (пароль и проверки — только вы сами) или дождитесь загрузки страницы и нажмите «Проверить снова».</p>
+        <div className="foot">
+          <button type="button" className="link" onClick={look}>
+            Проверить снова
+          </button>
+          <button type="button" className="link link--muted" onClick={() => openPage()}>
+            Открыть Хаб
+          </button>
+        </div>
+      </div>
+    )
   }
 
   const v = card ? view(card.totals, choice.cancels) : null

@@ -1,7 +1,7 @@
 // Открытая пользователем вкладка кабинета seller.ozon.ru: запросы выполняются внутри её страницы (fetch самого кабинета,
 // с его куками). Расширение вкладки не открывает и не закрывает, куки и токены не видит.
 import { CABINET_ORIGIN, CabinetError, LoginRequired, checkPageState, type BytesReply, type CabinetPage, type PageState, type RawReply } from '../core/cabinet'
-import { getBytesFromPage, postFromPage, readCompanies, readCurrentCompany, readState } from '../core/pagefns'
+import { currentOf, getBytesFromPage, postFromPage, readCompanies, readState } from '../core/pagefns'
 
 const ERROR_MAX = 160
 
@@ -44,7 +44,7 @@ export class CabinetTab implements CabinetPage {
   }
 
   async currentCompany(): Promise<{ id: string; name: string } | null> {
-    return (await this.inPage('открытый магазин', readCurrentCompany, [])) ?? null
+    return currentOf(await this.inPage('открытый магазин', readCompanies, []))
   }
 
   async companies(): Promise<{ current: string | null; companies: { id: string; name: string }[] } | null> {

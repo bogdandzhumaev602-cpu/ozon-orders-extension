@@ -1,117 +1,92 @@
 // Функции, которые выполняются внутри открытой страницы кабинета seller.ozon.ru (мир страницы, chrome.scripting).
 // Их текст передаётся в страницу целиком, поэтому они ни на что снаружи не ссылаются. Куки и токены не читаются.
 
-/**
- * Магазин, открытый сейчас в кабинете: {id, name}. Сначала из самой страницы: window.__companyId и список магазинов в
- * window.__INITIAL_STATE__ (так устроены разделы вроде «Заказов»). На страницах, где этого нет (главная — другое
- * приложение кабинета), — из страницы «Заказы», прочитанной обычным GET-запросом: кабинет отдаёт её для того же текущего
- * магазина, из её состояния берутся только id текущего магазина и названия магазинов. Не нашлось — null (нужен вход).
- */
-export async function readCurrentCompany(): Promise<{ id: string; name: string } | null> {
-  type User = { companyId?: unknown; companies?: { companyId?: unknown; name?: unknown }[] }
-  const fromState = (state: unknown, liveId: unknown): { id: string; name: string } | null => {
-    const user = (state as { store?: { user?: { user?: User } } } | undefined)?.store?.user?.user
-    const id = String(liveId || user?.companyId || '').trim()
-    if (!id || id === 'undefined' || id === 'null') return null
-    const found = (user?.companies || []).find((c) => String(c.companyId) === id)
-    return { id, name: found && found.name ? String(found.name) : `Магазин ${id}` }
-  }
-  const w = window as unknown as { __companyId?: unknown; __INITIAL_STATE__?: unknown }
-  const live = fromState(w.__INITIAL_STATE__, w.__companyId)
-  if (live && !live.name.startsWith('Магазин ')) return live
-  let html = ''
-  try {
-    html = await (await fetch('/app/postings/fbo', { credentials: 'include' })).text()
-  } catch {
-    return live
-  }
-  const mark = 'window.__INITIAL_STATE__='
-  const at = html.indexOf(mark)
-  if (at < 0) return live
-  // объект состояния вырезается по скобкам (с учётом строк): после него в том же скрипте идёт другой код
-  const start = at + mark.length
-  let depth = 0
-  let inString = false
-  let escaped = false
-  let end = -1
-  for (let j = start; j < html.length; j++) {
-    const ch = html[j]
-    if (inString) {
-      if (escaped) escaped = false
-      else if (ch === '\\') escaped = true
-      else if (ch === '"') inString = false
-      continue
-    }
-    if (ch === '"') inString = true
-    else if (ch === '{') depth++
-    else if (ch === '}' && --depth === 0) {
-      end = j + 1
-      break
-    }
-  }
-  if (end < 0) return live
-  try {
-    return fromState(JSON.parse(html.slice(start, end)), live?.id) ?? live
-  } catch {
-    return live
-  }
-}
+type Company = { id: string; name: string }
+export type Companies = { current: string | null; companies: Company[] }
 
 /**
- * Все магазины этого входа в кабинет и id открытого сейчас: {current, companies}. Берётся из состояния страницы; на
- * страницах, где его нет, — из страницы «Заказы», прочитанной обычным GET-запросом (как в readCurrentCompany).
- * Функция самодостаточна: её текст целиком передаётся в страницу.
+ * Все магазины этого входа в кабинет и id открытого сейчас. Источники по порядку:
+ * 1) состояние раздела window.__INITIAL_STATE__ («Заказы», «Товары» и другие);
+ * 2) шапка страницы: на главной (другое приложение кабинета) список магазинов и открытый лежат в data-state шапки;
+ * 3) страницы «Заказы» и «Товары», прочитанные обычным GET-запросом, — до трёх попыток: Ozon изредка отвечает на адрес
+ *    раздела не той страницей, и один такой ответ не должен выглядеть как «нет входа».
+ * Не нашлось — null (нужен вход). Функция самодостаточна: её текст целиком передаётся в страницу.
  */
-export async function readCompanies(): Promise<{ current: string | null; companies: { id: string; name: string }[] } | null> {
+export async function readCompanies(): Promise<Companies | null> {
   type User = { companyId?: unknown; companies?: { companyId?: unknown; name?: unknown }[] }
-  const pick = (state: unknown, liveId: unknown): { current: string | null; companies: { id: string; name: string }[] } => {
+  type Control = { currentCompany?: { id?: unknown } | null; companies?: { id?: unknown; name?: unknown }[] }
+  const text = (value: unknown): string => {
+    const s = String(value ?? '').trim()
+    return s === 'undefined' || s === 'null' ? '' : s
+  }
+  const build = (current: unknown, list: { id: unknown; name: unknown }[]): Companies => ({
+    current: text(current) || null,
+    companies: list.map((c) => ({ id: text(c.id), name: text(c.name) })).filter((c) => c.id).map((c) => ({ id: c.id, name: c.name || `Магазин ${c.id}` })),
+  })
+  const fromState = (state: unknown, liveId?: unknown): Companies => {
     const user = (state as { store?: { user?: { user?: User } } } | undefined)?.store?.user?.user
-    const current = String(liveId || user?.companyId || '').trim()
-    const companies = (user?.companies || [])
-      .map((c) => ({ id: String(c.companyId ?? '').trim(), name: String(c.name ?? '').trim() }))
-      .filter((c) => c.id && c.id !== 'undefined' && c.id !== 'null')
-      .map((c) => ({ id: c.id, name: c.name || `Магазин ${c.id}` }))
-    return { current: current && current !== 'undefined' && current !== 'null' ? current : null, companies }
+    return build(liveId || user?.companyId, (user?.companies || []).map((c) => ({ id: c.companyId, name: c.name })))
   }
+  const fromHeader = (doc: Document): Companies | null => {
+    for (const el of Array.from(doc.querySelectorAll('[data-state]'))) {
+      const raw = el.getAttribute('data-state') || ''
+      if (!raw.includes('"companyControl"')) continue
+      try {
+        const control = (JSON.parse(raw) as { controls?: { companyControl?: Control } }).controls?.companyControl
+        const found = build(control?.currentCompany?.id, (control?.companies || []).map((c) => ({ id: c.id, name: c.name })))
+        if (found.current && found.companies.length) return found
+      } catch {
+        // не та шапка — смотрим дальше
+      }
+    }
+    return null
+  }
+  const fromHtml = (html: string): Companies | null => {
+    const mark = 'window.__INITIAL_STATE__='
+    const at = html.indexOf(mark)
+    if (at < 0) return fromHeader(new DOMParser().parseFromString(html, 'text/html'))
+    // объект состояния вырезается по скобкам (с учётом строк): после него в том же скрипте идёт другой код
+    const start = at + mark.length
+    let depth = 0
+    let inString = false
+    let escaped = false
+    for (let j = start; j < html.length; j++) {
+      const ch = html[j]
+      if (inString) {
+        if (escaped) escaped = false
+        else if (ch === '\\') escaped = true
+        else if (ch === '"') inString = false
+        continue
+      }
+      if (ch === '"') inString = true
+      else if (ch === '{') depth++
+      else if (ch === '}' && --depth === 0) return fromState(JSON.parse(html.slice(start, j + 1)))
+    }
+    return null
+  }
+
   const w = window as unknown as { __companyId?: unknown; __INITIAL_STATE__?: unknown }
-  const live = pick(w.__INITIAL_STATE__, w.__companyId)
-  if (live.companies.length) return live
-  let html = ''
-  try {
-    html = await (await fetch('/app/postings/fbo', { credentials: 'include' })).text()
-  } catch {
-    return live.current ? live : null
-  }
-  const mark = 'window.__INITIAL_STATE__='
-  const at = html.indexOf(mark)
-  if (at < 0) return live.current ? live : null
-  const start = at + mark.length
-  let depth = 0
-  let inString = false
-  let escaped = false
-  let end = -1
-  for (let j = start; j < html.length; j++) {
-    const ch = html[j]
-    if (inString) {
-      if (escaped) escaped = false
-      else if (ch === '\\') escaped = true
-      else if (ch === '"') inString = false
-      continue
-    }
-    if (ch === '"') inString = true
-    else if (ch === '{') depth++
-    else if (ch === '}' && --depth === 0) {
-      end = j + 1
-      break
+  const live = fromState(w.__INITIAL_STATE__, w.__companyId)
+  if (live.current && live.companies.some((c) => c.id === live.current)) return live
+  const header = fromHeader(document)
+  if (header) return header
+  const paths = ['/app/postings/fbo', '/app/products', '/app/postings/fbo']
+  for (let i = 0; i < paths.length; i++) {
+    if (i) await new Promise((resolve) => setTimeout(resolve, 700))
+    try {
+      const found = fromHtml(await (await fetch(paths[i], { credentials: 'include', signal: AbortSignal.timeout(15000) })).text())
+      if (found && found.companies.length && (live.current || found.current)) return { current: live.current || found.current, companies: found.companies }
+    } catch {
+      // нет ответа или неожиданное содержимое — следующая попытка
     }
   }
-  if (end < 0) return live.current ? live : null
-  try {
-    const found = pick(JSON.parse(html.slice(start, end)), live.current)
-    return found.companies.length || found.current ? found : null
-  } catch {
-    return live.current ? live : null
-  }
+  return live.current ? live : null
+}
+
+/** Магазин, открытый сейчас в кабинете; null — не найден (нужен вход). */
+export function currentOf(found: Companies | null | undefined): Company | null {
+  if (!found?.current) return null
+  return found.companies.find((c) => c.id === found.current) ?? { id: found.current, name: `Магазин ${found.current}` }
 }
 
 /** GET файла из страницы: с её куками или без них (файл на сервере файлов Ozon). Ответ — строкой JSON: статус, тип и
