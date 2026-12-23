@@ -11,6 +11,8 @@ import { syncFinance, syncGoods, syncShops, syncSupply } from '../core/sync'
 import { CabinetTab } from './tab'
 
 let cancelRequested = false
+/** Номер последней просьбы дочитать период: выбрали другой период — прежнее чтение останавливается. */
+let fillTicket = 0
 /** Очередь: следующая задача начинается, когда закончилась предыдущая. */
 let chain: Promise<void> = Promise.resolve()
 const queued = new Set<string>()
@@ -99,6 +101,32 @@ async function refresh(tabId: number | undefined, companyId: string, name: strin
   }
 }
 
+/** Дочитать выбранный период заказов. Прочитанные дни сохраняются по ходу; остановка и смена периода их не теряют. */
+async function fill(ticket: number, companyIds: string[], from: string, to: string): Promise<void> {
+  if (ticket !== fillTicket) return // пока ждали очереди, выбрали другой период
+  cancelRequested = false
+  await setStatus({ ...IDLE_STATUS, running: true, kind: 'fill', companyId: companyIds[0] ?? '', startedAt: new Date().toISOString(), text: 'Проверяю кабинет Ozon…' })
+  try {
+    const refresher = new Refresher({
+      page: new CabinetTab(await cabinetTabId()),
+      settings: await settings(),
+      sleep,
+      cancelled: () => cancelRequested || ticket !== fillTicket,
+      onCompany: (company) => void setStatus({ companyId: company.id }),
+      progress: ({ fraction, text }) => void setStatus({ fraction, text }),
+    })
+    const result = await refresher.fill(companyIds, from, to, bumpData)
+    await setStatus({ running: false, finishedAt: new Date().toISOString(), fraction: 1, outcome: 'ok', result, text: 'Обновлено' })
+  } catch (exc) {
+    const finishedAt = new Date().toISOString()
+    if (exc instanceof Cancelled) await setStatus({ running: false, finishedAt, outcome: ticket === fillTicket ? 'cancelled' : '', text: '' })
+    else if (exc instanceof LoginRequired || exc instanceof NoCabinet) await setStatus({ running: false, finishedAt, outcome: 'login', error: exc.message, text: '' })
+    else await setStatus({ running: false, finishedAt, outcome: 'error', error: errorText(exc), text: '' })
+  } finally {
+    await bumpData()
+  }
+}
+
 /** Загрузка раздела: общий порядок (вкладка, проверка страницы, работа, итог в «jobs»). Пока идёт — на экране только
  *  «Считаем…» (что именно читается, не показывается). */
 async function sync(key: string, _startText: string, work: (client: CabinetClient, say: (text: string) => void) => Promise<string>): Promise<void> {
@@ -135,6 +163,10 @@ chrome.runtime.onMessage.addListener((message: Command, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return false
   if (message.type === 'refresh') {
     enqueue(`refresh:${message.companyId}`, () => refresh(message.tabId, message.companyId, message.name))
+    reply({ ok: true })
+  } else if (message.type === 'fill') {
+    const ticket = ++fillTicket
+    enqueue(`fill:${ticket}`, () => fill(ticket, message.companyIds, message.from, message.to))
     reply({ ok: true })
   } else if (message.type === 'cancel') {
     cancelRequested = true

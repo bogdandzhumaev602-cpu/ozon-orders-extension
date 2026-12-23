@@ -98,15 +98,23 @@ export class Previous {
 }
 
 export interface Compare {
-  state: 'ok' | 'no_prev' | 'since'
+  state: 'ok' | 'no_prev' | 'since' | 'partial'
   since: string | null
 }
 
-/** Можно ли сравнивать с прошлым периодом: ok; no_prev — прошлый период раньше данных; since — сам период раньше данных. */
-export function compareState(dataSince: string | null, first: string, prevFirst: string): Compare {
+/** Есть ли непрочитанные дни в самом периоде и в прошлом таком же (выбранные дни дочитываются не подряд). */
+export interface Gaps {
+  period: boolean
+  prev: boolean
+}
+
+/** Можно ли сравнивать с прошлым периодом: ok; no_prev — прошлого периода в данных нет (или он не весь); since — сам период
+ * раньше данных; partial — в самом периоде прочитаны не все дни. */
+export function compareState(dataSince: string | null, first: string, prevFirst: string, gaps?: Gaps): Compare {
   if (dataSince === null) return { state: 'ok', since: null }
   if (first < dataSince) return { state: 'since', since: dataSince }
-  if (prevFirst < dataSince) return { state: 'no_prev', since: dataSince }
+  if (gaps?.period) return { state: 'partial', since: dataSince }
+  if (prevFirst < dataSince || gaps?.prev) return { state: 'no_prev', since: dataSince }
   return { state: 'ok', since: dataSince }
 }
 
@@ -116,6 +124,7 @@ export interface ShopData {
   rows: StoredPosting[]
   spendDays: Record<string, number>
   runs: Runs
+  gaps?: Gaps
 }
 
 type Daily = Record<MetricKey, number[]>
@@ -179,7 +188,7 @@ export function buildOverview(shops: ShopData[], first: string, last: string, sn
   const cards: ShopCard[] = []
   const spendItems: [string, Spend, Totals][] = []
   const since: string[] = []
-  for (const { shop, rows, spendDays, runs } of shops) {
+  for (const { shop, rows, spendDays, runs, gaps } of shops) {
     const item = totalsByDay(rows)
     const partial = prev.cutoff !== null ? totalsOfDayBefore(rows, prev.last, prev.cutoff) : null
     const before = prev.totals(item, partial)
@@ -197,7 +206,7 @@ export function buildOverview(shops: ShopData[], first: string, last: string, sn
       last_error: lastAny && (!lastAny.ok || lastAny.error) ? lastAny.error : '',
       refreshed: runs.ok !== null,
       data_since: shop.data_since,
-      compare: compareState(shop.data_since, first, prev.first),
+      compare: compareState(shop.data_since, first, prev.first, gaps),
       daily,
       totals: own,
       prev: before,
@@ -221,7 +230,7 @@ export function buildOverview(shops: ShopData[], first: string, last: string, sn
     snapshot: snap,
     shops: cards,
     // у итога данные есть с самого позднего начала данных магазинов
-    total: { ...total, spend: totalSpend(spendItems), compare: compareState(since.length ? since.sort()[since.length - 1] : null, first, prev.first) },
+    total: { ...total, spend: totalSpend(spendItems), compare: compareState(since.length ? since.sort()[since.length - 1] : null, first, prev.first, { period: shops.some((s) => s.gaps?.period), prev: shops.some((s) => s.gaps?.prev) }) },
   }
 }
 
@@ -256,7 +265,7 @@ export function buildDays(data: ShopData, first: string, last: string, now: numb
     schemes: [...item.schemes].sort(),
     prev: prev.totals(item, partial),
     previous: prev.json(),
-    compare: compareState(data.shop.data_since, first, prev.first),
+    compare: compareState(data.shop.data_since, first, prev.first, data.gaps),
     data_since: data.shop.data_since,
   }
 }

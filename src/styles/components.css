@@ -1936,6 +1936,27 @@ div.ui-text {
   flex-direction: column;
   justify-content: flex-end;
   overflow: visible;
+  white-space: nowrap;
+}
+.ui-stat__main:has(> .ui-stat__aside) {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+.ui-stat__main:has(> .ui-stat__aside) > .ui-stat__value {
+  white-space: nowrap;
+}
+/* карточка узкая: миллионная сумма и СПП рядом не помещаются — СПП строкой под суммой */
+@container (max-width: 17.5rem) {
+  .ui-stat__aside {
+    height: auto;
+    flex-basis: 100%;
+    align-items: flex-start;
+  }
+  .ui-stat__aside > .ui-stack {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
 }
 /* заметка у строки карточки («22,4 % · нет у 3») — мельче, чтобы не переносилась */
 .ui-stat__line-note {

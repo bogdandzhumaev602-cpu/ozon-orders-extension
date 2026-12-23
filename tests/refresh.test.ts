@@ -6,8 +6,9 @@ import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ADS_PATH, CABINET_URL, FBO_PATH, FBS_PATH, LoginRequired, type CabinetPage, type PageState, type RawReply } from '../src/core/cabinet'
 import { listShops, resetDbForTests } from '../src/core/db'
-import { getDays, getOverview, getPostings, getShopOverview, getSkus } from '../src/core/queries'
-import { Refresher, dailyFirst } from '../src/core/refresh'
+import { daySpans, dayList, unreadDays } from '../src/core/dates'
+import { getDays, getOverview, getPostings, getShopOverview, getSkus, getUnread } from '../src/core/queries'
+import { Cancelled, Refresher, dailyFirst } from '../src/core/refresh'
 import { DEFAULT_SETTINGS } from '../src/core/settings'
 
 type Obj = Record<string, any>
@@ -195,6 +196,56 @@ describe('обновление из кабинета', () => {
     const card = (await getShopOverview('100', undefined, NOW))!.shops[0]
     expect(card.refreshed).toBe(false)
     expect(card.last_error).toContain('непонятно')
+  })
+
+  it('выбранный период раньше установки: дочитываются только недостающие дни, «Сейчас» не сдвигается', async () => {
+    const cab = new FakeCabinet()
+    cab.fbo['100'] = [[fbo('1-1', '2026-12-08T06:00:00Z', { price: '1000.00' })]]
+    await refresher(cab, NOW).run()
+    expect(await getUnread('k', ['100'], '2026-11-10', '2026-12-08', NOW)).toMatchObject({ ids: ['100'], days: dayList('2026-11-10', '2026-12-01') })
+    expect((await getShopOverview('100', { from: '2026-11-10', to: '2026-12-08' }, NOW))!.shops[0].compare.state).toBe('since')
+
+    cab.calls = []
+    cab.fbo['100'] = [[fbo('0-1', '2026-11-12T06:00:00Z', { price: '700.00' })]]
+    cab.ads['100'] = adsReply([['2026-11-12', 50]])
+    const later = NOW + 3600_000
+    const result = await refresher(cab, later).fill(['100'], '2026-11-10', '2026-12-08')
+    expect(result.updated).toBe(1)
+    // два куска от поздних к ранним: 18.11–01.12 и 10.11–17.11 по Москве; уже прочитанные дни не запрашиваются
+    const asked = cab.calls.filter((c) => c.path === FBO_PATH).map((c) => [c.body.filter.processed_at_from, c.body.filter.processed_at_to])
+    expect(asked).toEqual([
+      ['2026-11-17T21:00:00.000Z', '2026-12-01T20:59:59.999Z'],
+      ['2026-11-09T21:00:00.000Z', '2026-11-17T20:59:59.999Z'],
+    ])
+    expect((await getUnread('k', ['100'], '2026-11-10', '2026-12-08', later)).days).toEqual([])
+    const card = (await getShopOverview('100', { from: '2026-11-10', to: '2026-12-08' }, later))!.shops[0]
+    expect(card.totals.limit).toBe(170000)
+    expect(card.spend).toMatchObject({ kop: 5000, exact: true })
+    expect(card.compare.state).toBe('no_prev')
+    // момент последнего сбора — прежний
+    expect((await getOverview(undefined, later)).snapshot.at).toBe(new Date(NOW).toISOString())
+    // второй раз читать нечего
+    cab.calls = []
+    await refresher(cab, later).fill(['100'], '2026-11-10', '2026-12-08')
+    expect(cab.calls).toEqual([])
+  })
+
+  it('дочитывание прервано: прочитанный кусок остался, продолжается с оставшихся дней; пропуск внутри периода виден', async () => {
+    const cab = new FakeCabinet()
+    await refresher(cab, NOW).run()
+    const stop = new Refresher({ page: cab, settings: { ...DEFAULT_SETTINGS, pauseMin: 0, pauseMax: 0 }, sleep: async () => {}, progress: () => {}, cancelled: () => cab.calls.filter((c) => c.path === FBO_PATH).length > 2, now: () => NOW })
+    await expect(stop.fill(['100'], '2026-11-10', '2026-12-08')).rejects.toBeInstanceOf(Cancelled)
+    expect((await getUnread('k', ['100'], '2026-11-10', '2026-12-08', NOW)).days).toEqual(dayList('2026-11-10', '2026-11-17'))
+    // выбрали один далёкий день: между ним и остальными данными остались непрочитанные дни
+    await refresher(cab, NOW).fill(['100'], '2026-10-01', '2026-10-01')
+    expect((await getShopOverview('100', { from: '2026-11-10', to: '2026-12-08' }, NOW))!.shops[0].compare.state).toBe('partial')
+    expect((await getShopOverview('100', { from: '2026-11-18', to: '2026-12-08' }, NOW))!.shops[0].compare.state).toBe('no_prev')
+  })
+
+  it('вчерашний день, прочитанный до его окончания, считается недочитанным', () => {
+    const loaded = { '2026-12-06': '2026-12-07T09:00:00.000Z', '2026-12-07': '2026-12-07T18:00:00.000Z' }
+    expect(unreadDays(loaded, '2026-12-05', '2026-12-07')).toEqual(['2026-12-05', '2026-12-07'])
+    expect(daySpans(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-05'], 2)).toEqual([['2026-12-05', '2026-12-05'], ['2026-12-02', '2026-12-03'], ['2026-12-01', '2026-12-01']])
   })
 
   it('окно первого обновления дня', () => {

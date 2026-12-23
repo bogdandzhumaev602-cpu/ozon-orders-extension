@@ -13,6 +13,8 @@ export const CABINET_KEY = 'cabinet'
 
 export interface RefreshStatus {
   running: boolean
+  /** refresh — обычное обновление; fill — дочитывание выбранного периода. */
+  kind: 'refresh' | 'fill'
   /** Какой магазин (id компании Ozon) обновлялся. */
   companyId: string
   startedAt: string | null
@@ -25,7 +27,7 @@ export interface RefreshStatus {
   result: RefreshResult | null
 }
 
-export const IDLE_STATUS: RefreshStatus = { running: false, companyId: '', startedAt: null, finishedAt: null, fraction: 0, text: '', outcome: '', error: '', result: null }
+export const IDLE_STATUS: RefreshStatus = { running: false, kind: 'refresh', companyId: '', startedAt: null, finishedAt: null, fraction: 0, text: '', outcome: '', error: '', result: null }
 
 export type SyncWhat = 'shops' | 'goods' | 'finance' | 'supply'
 
@@ -51,6 +53,8 @@ export interface CabinetInfo {
 export type Command =
   /** Заказы и расход магазина. tabId не задан — фоновая часть сама найдёт вкладку кабинета. */
   | { type: 'refresh'; tabId?: number; companyId: string; name: string }
+  /** Дочитать заказы и расход магазинов за дни [from, to], которых в базе ещё нет. Новая просьба заменяет прежнюю. */
+  | { type: 'fill'; companyIds: string[]; from: string; to: string }
   | { type: 'cancel' }
   | { type: 'sync'; what: 'shops' }
   | { type: 'sync'; what: 'goods'; companyId: string }

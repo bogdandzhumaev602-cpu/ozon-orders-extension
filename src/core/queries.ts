@@ -1,9 +1,10 @@
 // Ответы для экрана расширения: те же формы, что отдавал сервер MP Hub (routes.py), только читаются они прямо из
 // IndexedDB на странице расширения. Только чтение базы; кабинет экран не трогает никогда.
-import { activeShops, lastRuns, listShops, rowsInRange, spendDays } from './db'
+import { mskToday, shiftDay, unreadDays } from './dates'
+import { activeShops, lastRuns, listShops, loadedDays, rowsInRange, spendDays } from './db'
 import { previousPeriod } from './spend'
 import { postingsPage, skusPage, statusOptions, filterPostings, statusLabel, type PageQuery, type PostingView, type SkuRow } from './summary'
-import { buildDays, buildOverview, checkPeriod, overviewRange, snapshot, type DaysResponse, type Overview, type ShopRecord, type Snapshot } from './views'
+import { buildDays, buildOverview, checkPeriod, overviewRange, snapshot, type DaysResponse, type Overview, type Gaps, type ShopRecord, type Snapshot } from './views'
 
 /** Снимок: момент последнего успешного обновления магазинов и первый день их данных. По умолчанию — включённые
  * магазины («Все магазины»); для окна расширения — один магазин. */
@@ -14,6 +15,43 @@ export async function currentSnapshot(now: number = Date.now(), only?: ShopRecor
   const latest = finished.length ? Math.max(...finished.map((v) => Date.parse(v))) : null
   const since = shops.map((s) => s.data_since).filter((v): v is string => Boolean(v)).sort()
   return snapshot(latest, since[0] ?? null, now)
+}
+
+/** За сколько дней назад можно выбрать период: Ozon отдаёт заказы и расход на рекламу за год. */
+export const ORDERS_DEPTH = 365
+
+const earlier = (a: string, b: string): string => (a < b ? a : b)
+
+/** Непрочитанные дни периода и прошлого такого же. День последнего сбора всегда неполный — он не в счёт. */
+async function gapsOf(companyId: string, first: string, last: string, snapDay: string): Promise<Gaps> {
+  const loaded = await loadedDays(companyId)
+  const full = shiftDay(snapDay, -1)
+  const [prevFirst, prevLast] = previousPeriod(first, last)
+  return { period: unreadDays(loaded, first, earlier(last, full)).length > 0, prev: unreadDays(loaded, prevFirst, earlier(prevLast, full)).length > 0 }
+}
+
+export interface Unread {
+  /** Для какого выбора посчитано. */
+  key: string
+  /** Магазины, у которых в периоде есть непрочитанные дни. */
+  ids: string[]
+  days: string[]
+}
+
+/** Какие дни периода надо дочитать из кабинета (сегодняшний читает обычное обновление). Магазины, которые ещё ни разу не
+ * обновлялись, пропускаются: им сначала нужно обычное обновление. */
+export async function getUnread(key: string, companyIds: string[], first: string, last: string, now: number = Date.now()): Promise<Unread> {
+  checkPeriod(first, last)
+  const to = earlier(last, shiftDay(mskToday(now), -1))
+  const shops = (await listShops()).filter((s) => companyIds.includes(s.company_id) && s.data_since !== null)
+  const ids: string[] = []
+  const days = new Set<string>()
+  for (const shop of shops) {
+    const unread = unreadDays(await loadedDays(shop.company_id), first, to)
+    if (unread.length) ids.push(shop.company_id)
+    for (const day of unread) days.add(day)
+  }
+  return { key, ids, days: [...days].sort() }
 }
 
 export interface ShopInfo extends ShopRecord {
@@ -53,6 +91,7 @@ export async function getOverview(period?: { from: string; to: string }, now: nu
       rows: await rowsInRange(shop.company_id, rangeFirst, rangeLast),
       spendDays: await spendDays(shop.company_id, first, last),
       runs: runs[shop.company_id] ?? { ok: null, any: null },
+      gaps: await gapsOf(shop.company_id, first, last, snap.day),
     })),
   )
   const all = await listShops()
@@ -65,11 +104,11 @@ async function findShop(companyId: string): Promise<ShopRecord> {
   return shop
 }
 
-async function shopData(companyId: string, first: string, last: string) {
-  const shop = await findShop(companyId)
+async function shopData(shop: ShopRecord, first: string, last: string, snapDay: string) {
+  const companyId = shop.company_id
   const [prevFirst] = previousPeriod(first, last)
   const runs = (await lastRuns([companyId]))[companyId]
-  return { shop, rows: await rowsInRange(companyId, prevFirst, last), spendDays: await spendDays(companyId, first, last), runs }
+  return { shop, rows: await rowsInRange(companyId, prevFirst, last), spendDays: await spendDays(companyId, first, last), runs, gaps: await gapsOf(companyId, first, last, snapDay) }
 }
 
 /** Окно расширения: один магазин (открытый в кабинете) за период; без периода — «Сейчас» (день его последнего сбора).
@@ -83,14 +122,15 @@ export async function getShopOverview(companyId: string, period?: { from: string
   checkPeriod(first, last)
   const [rangeFirst, rangeLast] = overviewRange(first, last)
   const runs = (await lastRuns([companyId]))[companyId] ?? { ok: null, any: null }
-  const data = [{ shop, rows: await rowsInRange(companyId, rangeFirst, rangeLast), spendDays: await spendDays(companyId, first, last), runs }]
+  const data = [{ shop, rows: await rowsInRange(companyId, rangeFirst, rangeLast), spendDays: await spendDays(companyId, first, last), runs, gaps: await gapsOf(companyId, first, last, snap.day) }]
   return buildOverview(data, first, last, snap, Date.parse(snap.at))
 }
 
 export async function getDays(companyId: string, first: string, last: string, now: number = Date.now()): Promise<DaysResponse> {
   checkPeriod(first, last)
-  const snap = await currentSnapshot(now, [await findShop(companyId)])
-  return buildDays(await shopData(companyId, first, last), first, last, Date.parse(snap.at))
+  const shop = await findShop(companyId)
+  const snap = await currentSnapshot(now, [shop])
+  return buildDays(await shopData(shop, first, last, snap.day), first, last, Date.parse(snap.at))
 }
 
 export interface Paged<T> {

@@ -2,6 +2,7 @@
 // (записывает при обновлении) и страницы (читает). Перенос таблиц модуля MP Hub: магазины, отправления, расход, итоги.
 // Куки, токены и личные данные покупателей сюда не попадают никогда.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { dayList } from './dates'
 import type { ChargeRow } from './pnl'
 import type { ProductInfo } from './goods'
 import type { StoredPosting } from './summary'
@@ -403,6 +404,39 @@ export async function finishRun(id: number, result: { ok: boolean; rows: number;
   const all = (await runs.index('by_company').getAll(run.company_id)).sort((a, b) => (b.id ?? 0) - (a.id ?? 0))
   const keepOk = all.find((r) => r.ok)?.id
   for (const old of all.slice(RUNS_KEEP)) if (old.id !== keepOk && old.id !== undefined) await runs.delete(old.id)
+  await tx.done
+}
+
+// ---------- какие дни заказов прочитаны ----------
+
+const LOADED = 'orders_days'
+
+/** Когда последний раз прочитан каждый день заказов магазина: день -> момент начала чтения. Дни, прочитанные до появления
+ * этой записи, видны по расходу (он пишется на каждый прочитанный день) и по итогам успешных обновлений. */
+export async function loadedDays(companyId: string): Promise<Record<string, string>> {
+  const base = await db()
+  const [marks, spend, runs] = await Promise.all([
+    getPref<Record<string, string>>(companyId, LOADED, {}),
+    base.getAll('spend', shopRange(companyId)),
+    base.getAllFromIndex('runs', 'by_company', companyId),
+  ])
+  const out: Record<string, string> = {}
+  const add = (day: string, at: string) => {
+    if (!out[day] || out[day] < at) out[day] = at
+  }
+  for (const s of spend) add(s.day, s.updated_at)
+  for (const r of runs) if (r.ok && r.finished_at) for (const day of dayList(r.period_from, r.period_to)) add(day, r.started_at)
+  return { ...out, ...marks }
+}
+
+/** Дни [first, last] прочитаны целиком (заказы и расход): отметить их; начало данных магазина сдвигается к самому раннему. */
+export async function markDaysLoaded(companyId: string, first: string, last: string, at: string): Promise<void> {
+  const tx = (await db()).transaction(['prefs', 'shops'], 'readwrite')
+  const prefs = tx.objectStore('prefs')
+  const have = ((await prefs.get([companyId, LOADED]))?.value ?? {}) as Record<string, string>
+  await prefs.put({ company_id: companyId, name: LOADED, value: { ...have, ...Object.fromEntries(dayList(first, last).map((day) => [day, at])) } })
+  const shop = await tx.objectStore('shops').get(companyId)
+  if (shop && (shop.data_since === null || shop.data_since > first)) await tx.objectStore('shops').put({ ...shop, data_since: first })
   await tx.done
 }
 

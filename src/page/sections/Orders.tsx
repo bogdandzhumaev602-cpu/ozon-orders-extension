@@ -3,9 +3,11 @@
 // расширении: «Сейчас» — снимок последнего сбора; остальное считается от дня сбора.
 import { formatRelative } from '@format'
 import { Banner, Button, DateRange, ErrorNote, Input, Loading, Row, SegmentedControl, Spinner, Stack, Text } from '@ui'
-import { getOverview, getShops, type ShopInfo } from '../../core/queries'
+import { useEffect, useState } from 'react'
+import { shiftDay } from '../../core/dates'
+import { ORDERS_DEPTH, getOverview, getShops, getUnread, type ShopInfo } from '../../core/queries'
 import { AllShops } from '../AllShops'
-import { snapshotLabel, spanLabel, type Cancels } from '../calc'
+import { dayLabel, snapshotLabel, spanLabel, type Cancels } from '../calc'
 import { command, useAutoSync, useQuery, useSettings, useStatus } from '../data'
 import { ShopView } from '../ShopView'
 import { chartRange, periodOf, type PeriodId, type ScreenState, type ViewId } from '../state'
@@ -23,7 +25,7 @@ const PERIODS: { value: PeriodId; label: string; title?: string }[] = [
 export function OrdersRefresh({ shop }: { shop: ShopInfo }) {
   const status = useStatus()
   const settings = useSettings()
-  const mine = status.companyId === shop.company_id
+  const mine = status.kind !== 'fill' && status.companyId === shop.company_id
   const refresh = () => void command({ type: 'refresh', companyId: shop.company_id, name: shop.name })
   const stale = settings.staleMinutes > 0 && (!shop.updated_at || Date.now() - Date.parse(shop.updated_at) > settings.staleMinutes * 60_000)
   useAutoSync(`orders:${shop.company_id}`, stale && !status.running, refresh)
@@ -70,6 +72,85 @@ export function OrdersRefresh({ shop }: { shop: ShopInfo }) {
   )
 }
 
+/** Какой период просили дочитать последним: не вышло или остановили — само второй раз не просит, есть кнопка. */
+let fillAsked = ''
+let fillAskedAt = 0
+
+/** Дочитывание выбранных дней, которых в базе ещё нет: просит само, показывает ход; не вышло — причина и «Повторить». */
+function OrdersFill({ ids, period, day }: { ids: string[]; period: { from: string; to: string }; day: string }) {
+  const status = useStatus()
+  // за один день графики показывают неделю, которая им кончается, — дочитывается она вся
+  const { from, to } = chartRange(period)
+  const key = `${ids.join(',')}|${from}|${to}`
+  const min = shiftDay(day, -ORDERS_DEPTH)
+  const allowed = period.from >= min
+  const unread = useQuery(`unread|${key}`, () => getUnread(key, ids, from, to), allowed && ids.length > 0)
+  // дату набирают по цифрам и меняют концы периода по очереди: просьба уходит, когда выбор секунду не меняется
+  const [settled, setSettled] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(key), 1000)
+    return () => clearTimeout(timer)
+  }, [key])
+  const filling = status.running && status.kind === 'fill'
+  const need = allowed && unread.data?.key === key ? unread.data : null
+  const load = () => {
+    if (!need) return
+    fillAsked = key
+    fillAskedAt = Date.now()
+    void command({ type: 'fill', companyIds: need.ids, from, to })
+  }
+  useEffect(() => {
+    if (settled !== key || fillAsked === key || !need?.days.length || (status.running && !filling)) return
+    load()
+  })
+  if (!allowed) return settled === key ? <Banner tone="info">Заказы можно посмотреть за последний год: выберите дату не раньше {min.split('-').reverse().join('.')}.</Banner> : null
+  if (!need?.days.length) return null
+  const span = need.days.length === 1 ? dayLabel(need.days[0]) : spanLabel(need.days[0], need.days[need.days.length - 1])
+  // выбран один день: он может быть прочитан, а не хватает соседних дней недельного графика
+  const chartOnly = !need.days.some((d) => d >= period.from && d <= period.to)
+  // просьба ещё ждёт очереди: фоновая часть после неё ничего не начинала
+  const waiting = fillAsked !== key || !status.startedAt || Date.parse(status.startedAt) < fillAskedAt
+  if (filling || waiting) {
+    return (
+      <Banner
+        tone="info"
+        title={`Читаю из кабинета Ozon заказы за ${span}${filling ? ` — ${Math.round(status.fraction * 100)} %` : '…'}`}
+        actions={
+          filling ? (
+            <Button size="sm" icon="x" onClick={() => void command({ type: 'cancel' })}>
+              Остановить
+            </Button>
+          ) : null
+        }
+      >
+        {chartOnly ? 'Нужны для графика за неделю, цифры за выбранный день уже полные.' : 'Пока не дочитаю, цифры за период неполные.'}
+      </Banner>
+    )
+  }
+  if (status.running || (status.kind === 'fill' && (status.outcome === 'ok' || !status.outcome))) return null
+  const failed = status.kind === 'fill' && (status.outcome === 'login' || status.outcome === 'error')
+  return (
+    <Banner
+      tone="warning"
+      title={chartOnly ? `Нет заказов за ${span}: график за неделю неполный` : `Нет заказов за ${span}: цифры за период неполные`}
+      actions={
+        <Row gap="sm">
+          {failed ? (
+            <Button size="sm" onClick={openCabinet}>
+              Открыть кабинет
+            </Button>
+          ) : null}
+          <Button size="sm" variant="primary" icon="refresh" onClick={load}>
+            {failed ? 'Повторить' : 'Дочитать'}
+          </Button>
+        </Row>
+      }
+    >
+      {failed ? status.error : 'Чтение остановлено. Уже прочитанные дни сохранены.'}
+    </Banner>
+  )
+}
+
 export function OrdersSection({ shop, state, update }: { shop: ShopInfo; state: ScreenState; update: (patch: Partial<ScreenState>) => void }) {
   const shops = useQuery('shops', () => getShops())
   const live = state.period === 'now'
@@ -103,8 +184,8 @@ export function OrdersSection({ shop, state, update }: { shop: ShopInfo; state: 
       </Row>
       <Row gap="md" wrap>
         <SegmentedControl<PeriodId> label="Период" value={state.period} onChange={pick} options={PERIODS} />
-        {state.period === 'day' && shown && snapshot ? <Input type="date" aria-label="День" value={shown.to} min={snapshot.first ?? undefined} max={snapshot.day} onChange={(day) => update({ day })} /> : null}
-        {state.period === 'range' && shown && snapshot ? <DateRange from={shown.from} to={shown.to} min={snapshot.first ?? undefined} max={snapshot.day} onChange={({ from, to }) => update({ from, to })} /> : null}
+        {state.period === 'day' && shown && snapshot ? <Input type="date" aria-label="День" value={shown.to} min={shiftDay(snapshot.day, -ORDERS_DEPTH)} max={snapshot.day} onChange={(day) => update({ day })} /> : null}
+        {state.period === 'range' && shown && snapshot ? <DateRange from={shown.from} to={shown.to} min={shiftDay(snapshot.day, -ORDERS_DEPTH)} max={snapshot.day} onChange={({ from, to }) => update({ from, to })} /> : null}
         {shown && !live ? <Text weight="bold">{spanLabel(shown.from, shown.to)}</Text> : null}
         {snapshot ? (
           <Text weight={live ? 'bold' : undefined} tone={live ? undefined : 'muted'}>
@@ -121,6 +202,9 @@ export function OrdersSection({ shop, state, update }: { shop: ShopInfo; state: 
           ]}
         />
       </Row>
+      {shown && snapshot && (state.period === 'day' || state.period === 'range') ? (
+        <OrdersFill ids={state.view === 'all' ? (shops.data?.items ?? []).filter((s) => s.enabled).map((s) => s.company_id) : [shop.company_id]} period={shown} day={snapshot.day} />
+      ) : null}
       {state.view === 'all' && overview.isLoading ? <Loading text="Читаем заказы…" /> : null}
       {state.view === 'all' && overview.error ? <ErrorNote error={overview.error} onRetry={overview.refetch} /> : null}
       {state.view === 'all' && overview.data ? <AllShops data={overview.data} cancels={state.cancels} onOpen={(id) => update({ view: 'shop', shopId: id })} /> : null}

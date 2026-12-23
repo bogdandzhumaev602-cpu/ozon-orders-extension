@@ -95,6 +95,7 @@ export function limitComparison(
   previous: PreviousInfo,
 ): { delta?: string; tone?: 'positive' | 'negative' | 'neutral'; hint?: string } {
   if (compare.state === 'since') return { hint: `данные с ${dayLabel(compare.since ?? '')}` }
+  if (compare.state === 'partial') return { hint: 'загружены не все дни периода' }
   if (compare.state === 'no_prev') return { hint: 'нет данных за прошлый период' }
   const delta = change(nowLimit, view(prev, cancels).limit)
   return delta ? { delta: `${delta.text} к ${previousLabel(previous)}`, tone: delta.tone } : {}

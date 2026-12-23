@@ -86,7 +86,7 @@ export function Popup() {
   const other = useQuery(`popup|${company?.id ?? ''}|${period?.from}|${period?.to}`, () => getShopOverview(company!.id, period!), Boolean(company && period))
   const data = choice.period === 'now' ? now.data : other.data
   const card = data?.shops[0]
-  const mine = company !== null && status.companyId === company.id
+  const mine = company !== null && status.kind !== 'fill' && status.companyId === company.id
   const running = status.running
 
   const refresh = () => {

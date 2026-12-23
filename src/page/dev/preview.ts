@@ -187,6 +187,23 @@ async function fakeSync(m: Message) {
   await bump()
 }
 
+/** Дочитывание периода: дни отмечаются прочитанными (?no-cabinet — ошибка «кабинет не открыт»). */
+async function fakeFill(m: { companyIds: string[]; from: string; to: string }) {
+  const base = { kind: 'fill', companyId: m.companyIds[0], startedAt: new Date().toISOString(), text: '', outcome: '', error: '' }
+  await local.set({ status: { ...base, running: true, fraction: 0.4 } })
+  await wait(2500)
+  if (noCabinet) {
+    await local.set({ status: { ...base, running: false, outcome: 'login', error: 'Кабинет Ozon не открыт. Откройте seller.ozon.ru в соседней вкладке этого браузера и повторите.' } })
+    return
+  }
+  const { markDaysLoaded } = await import('../../core/db')
+  const { mskToday, shiftDay } = await import('../../core/dates')
+  const yesterday = shiftDay(mskToday(), -1)
+  for (const id of m.companyIds) await markDaysLoaded(id, m.from, m.to < yesterday ? m.to : yesterday, new Date().toISOString())
+  await bump()
+  await local.set({ status: { ...base, running: false, fraction: 1, outcome: 'ok' } })
+}
+
 const fakeChrome = {
   storage: { local, onChanged: { addListener: (l: Listener) => listeners.push(l) } },
   runtime: {
@@ -195,6 +212,7 @@ const fakeChrome = {
         await local.set({ status: { running: true, companyId: m.companyId ?? '100', fraction: 0.4, text: 'Север: FBO, страница 1', outcome: '' } })
         setTimeout(() => void local.set({ status: { running: false, companyId: m.companyId ?? '100', fraction: 1, text: 'Обновлено', outcome: 'ok', result: { shops: [], failed: [], warnings: [], updated: 1, total: 1 } } }), 1500)
       }
+      if (m.type === 'fill') void fakeFill(m as unknown as { companyIds: string[]; from: string; to: string })
       if (m.type === 'sync') void fakeSync(m)
       return { ok: true }
     },

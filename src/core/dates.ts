@@ -52,6 +52,22 @@ export function dayList(first: string, last: string): string[] {
   return out
 }
 
+/** Дни из [first, last], не прочитанные до конца: день прочитан, если его читали уже после его окончания (по Москве). */
+export function unreadDays(loaded: Record<string, string>, first: string, last: string): string[] {
+  return dayList(first, last).filter((day) => !loaded[day] || Date.parse(loaded[day]) < mskMoment(shiftDay(day, 1)))
+}
+
+/** Дни -> сплошные отрезки не длиннее size дней, от поздних к ранним. */
+export function daySpans(days: string[], size: number): [string, string][] {
+  const out: [string, string][] = []
+  for (const day of [...days].sort().reverse()) {
+    const span = out[out.length - 1]
+    if (span && shiftDay(span[0], -1) === day && daysBetween(day, span[1]) <= size) span[0] = day
+    else out.push([day, day])
+  }
+  return out
+}
+
 /** ISO-время с поясом Москвы без долей секунды: «2026-12-08T00:00:00+03:00» (так его ждёт «Продвижение»). */
 export function mskIso(day: string, end: boolean): string {
   return `${day}T${end ? '23:59:59' : '00:00:00'}+03:00`
