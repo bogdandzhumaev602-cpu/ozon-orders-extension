@@ -489,7 +489,9 @@ export function aggregateRows(rows: EngineRow[], sections: Record<string, PnlSec
       if (sec.kind === 'ignore') continue
       d.subs.set(subId, (d.subs.get(subId) ?? 0.0) + amount)
       const flag = sec.subcategories[subId]?.qty
-      if (flag === 'sold') d.qty_sold += qty
+      // сторно продажи — та же «Выручка» с минусом в сумме, но количество Ozon пишет с плюсом: такая строка штуку отнимает
+      // (МП Хаб её прибавляет — здесь осознанное отличие)
+      if (flag === 'sold') d.qty_sold += amount < 0 ? -Math.abs(qty) : qty
       else if (flag === 'returned') d.qty_returned += qty
     } else {
       if (amount >= 0) d.unrec_income += amount

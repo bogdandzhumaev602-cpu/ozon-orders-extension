@@ -229,6 +229,26 @@ describe('Excel финотчёта', () => {
   })
 })
 
+describe('сторно продаж', () => {
+  // как в отчёте Ozon: у сторно сумма и предельная цена с минусом, количество — с плюсом
+  const sale = (sku: string, sign: 1 | -1): EngineRow => ({ group: 'Продажи', type: 'Выручка', sku, article: sku, name: sku, qty: 1, amount: sign * 193.58, limit_price: sign * 300 })
+  const back: EngineRow = { group: 'Возвраты', type: 'Возврат выручки', sku: 'В', article: 'В', name: 'В', qty: 1, amount: -193.58, limit_price: -300 }
+  const of = (list: EngineRow[]) => calculatePnl(list, { sections: OZON_DICTIONARY.sections, cost: () => 100, tax: { system: 'usn', base: 'income', rate: 0.06, vat: 0, vat_deduction: false } })
+
+  it('+1 −1 +1 — одна штука и одна себестоимость; +1 −1 — ноль', () => {
+    const r = of([sale('А', 1), sale('А', -1), sale('А', 1), sale('Б', 1), sale('Б', -1)])
+    expect(r.table.rows.map((x) => [x.sku, x.qty, x.cogs])).toEqual([['А', 1, 100], ['Б', 0, 0]])
+    expect([r.totals.qty_sold, r.totals.cogs_total]).toEqual([1, 100])
+    expect(r.totals.revenue_total).toBeCloseTo(193.58, 9)
+    expect(r.totals.limit_revenue).toBe(300)
+  })
+
+  it('возврат покупателя — не сторно: продажа остаётся, возврат отдельно', () => {
+    const r = of([sale('В', 1), back])
+    expect([r.totals.qty_sold, r.totals.qty_returned, r.totals.cogs_total]).toEqual([1, 1, 0])
+  })
+})
+
 describe('периоды', () => {
   it('месяцы отрезка и границы месяца', () => {
     expect(monthsOf('2026-11-20', '2027-01-03')).toEqual(['2026-11', '2026-12', '2027-01'])
